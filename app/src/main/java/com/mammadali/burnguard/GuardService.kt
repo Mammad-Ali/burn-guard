@@ -37,8 +37,9 @@ class GuardService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
-            // back, home or recents was pressed
-            if (event.packageName == "com.android.systemui") wakeNav()
+            // back, home or recents. the launcher draws them on some phones, so match the window
+            val pressed = windows.find { it.id == event.windowId } ?: return
+            if (pressed.isSystem() && pressed.area() == GuardState.covered.nav) wakeNav()
             return
         }
         refresh()
@@ -84,12 +85,8 @@ class GuardService : AccessibilityService() {
         val metrics = wm.maximumWindowMetrics
         val insets = metrics.windowInsets
         val system = windows
-            .filter { it.type == AccessibilityWindowInfo.TYPE_SYSTEM }
-            .map {
-                val rect = Rect()
-                it.getBoundsInScreen(rect)
-                SystemWindow(rect.toArea(), it.isFocused)
-            }
+            .filter { it.isSystem() }
+            .map { SystemWindow(it.area(), it.isFocused) }
         return findBars(
             screen = metrics.bounds.toArea(),
             windows = system,
@@ -97,6 +94,10 @@ class GuardService : AccessibilityService() {
             navHeight = insets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom,
         )
     }
+
+    private fun AccessibilityWindowInfo.isSystem() = type == AccessibilityWindowInfo.TYPE_SYSTEM
+
+    private fun AccessibilityWindowInfo.area() = Rect().also { getBoundsInScreen(it) }.toArea()
 
     private fun Rect.toArea() = Area(left, top, right, bottom)
 

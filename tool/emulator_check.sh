@@ -39,14 +39,28 @@ expect() {
 }
 
 on settings put system screen_off_timeout 1800000
+on settings put global hide_error_dialogs 1
 on locksettings set-disabled true
 on input keyevent 82
 navbar threebutton
 "$ADB" install -r BurnGuard.apk
 
+# android refuses the service for a few seconds after an install, so try again
 guard_on() {
-    on settings put secure enabled_accessibility_services $ID/$ID.GuardService
-    on settings put secure accessibility_enabled 1
+    # the same as "Allow restricted settings" on a real phone
+    on cmd appops set $ID ACCESS_RESTRICTED_SETTINGS allow
+    for try in 1 2 3 4 5 6; do
+        on settings delete secure enabled_accessibility_services > /dev/null
+        on settings put secure enabled_accessibility_services $ID/$ID.GuardService
+        on settings put secure accessibility_enabled 1
+        sleep 3
+        if on dumpsys accessibility | grep -q 'Service\[label=Burn Guard'; then
+            echo "ok: service on, try $try"
+            return
+        fi
+    done
+    echo "FAIL: service did not start"
+    failed=1
 }
 
 case $PART in
@@ -55,7 +69,9 @@ bars)
     on am start -W -a android.settings.SETTINGS; sleep 3; shot 02-plain
     guard_on
     expect "three buttons" 2; sleep 1; shot 03-dimmed
-    on input tap 540 2350; sleep 0.8; shot 04-nav-awake
+    on input tap 540 2350
+    for i in 1 2 3 4; do sleep 0.4; shot "04-nav-awake-$i"; done
+    sleep 5; shot 04-nav-asleep
     on cmd statusbar expand-notifications
     expect "shade open" 0; shot 05-shade-open
     on cmd statusbar collapse
