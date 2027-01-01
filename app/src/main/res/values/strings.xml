@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Burn Guard</string>
+
+    <string name="service_summary">Dims the status and navigation bars</string>
+    <string name="service_description">Burn Guard puts a dark layer over the status and navigation bars so they wear out more slowly.\n\nIt needs this permission to draw over the bars and to know when they are on screen. It does not read your text, has no internet access and sends nothing anywhere.</string>
+
+    <string name="headline_setup">One permission left</string>
+    <string name="headline_on">Your bars are resting</string>
+    <string name="headline_off">Your bars are at full power</string>
+    <string name="sub_setup">The status and navigation bars stay on screen all day, so they burn in first. Burn Guard can dim them.</string>
+    <string name="sub_on">About %1$d%% less light from the bars.</string>
+    <string name="sub_off">Turn dimming on to slow down burn-in.</string>
+
+    <string name="setup_title">Turn on Burn Guard</string>
+    <string name="setup_body">Open Accessibility settings, find Burn Guard (on Samsung it is under Installed apps) and switch it on. The app uses this permission only to cover the bars and to see when they are on screen.</string>
+    <string name="setup_open">Open Accessibility settings</string>
+    <string name="setup_blocked">The switch is grey or says “Restricted setting”? Open App info, tap ⋮ in the top corner, choose “Allow restricted settings”, then try again.</string>
+    <string name="setup_app_info">Open App info</string>
+
+    <string name="dim_bars">Dim system bars</string>
+    <string name="strength">Strength</string>
+    <string name="covering_both">Covering the status and navigation bars now</string>
+    <string name="covering_top">Covering the status bar now</string>
+    <string name="covering_nav">Covering the navigation bar now</string>
+    <string name="covering_none">Can’t find the bars on this screen</string>
+
+    <string name="test_title">Burn-in test</string>
+    <string name="test_body">Five full-screen colours. Look for darker shapes near the top and bottom that stay in the same place.</string>
+    <string name="test_start">Start test</string>
+    <string name="test_hint">Look near the top and bottom edges.\nTap for the next colour.</string>
+    <string name="test_note">Dimming can’t remove marks you already have. It only slows them down.</string>
+</resources>
