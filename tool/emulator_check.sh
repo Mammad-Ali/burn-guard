@@ -110,7 +110,7 @@ layouts)
     guard_on
     navbar gestural
     on am start -W -a android.settings.SETTINGS
-    expect "gestures" 2; sleep 1; shot 01-gestures-strong
+    expect "gestures" 2; sleep 4; shot 01-gestures-strong
     navbar threebutton
     on settings put system accelerometer_rotation 0
     on settings put system user_rotation 1
@@ -152,17 +152,20 @@ apps)
 still)
     { echo '<string name="others">Strong,true,false,true,true</string>'
       echo '<long name="still_after" value="12000" />'; } | settle
+    on setprop log.tag.BurnGuard DEBUG
+    shot 00-home; on dumpsys window | grep -iE 'statusBars.*frame=' | head -2
     guard_on
     on am start -W -a android.settings.SETTINGS
     expect "bars" 2; shot 01-before; veil "nothing still yet" 0
-    sleep 22; veil "bright page found" 1; shot 02-dimmed
+    sleep 26; veil "bright page found" 1; shot 02-dimmed
     sleep 7; shot 03-dimmed-later
     on input swipe 540 1700 540 900 250; sleep 0.9; shot 04-scrolled
     sleep 2; shot 05-scrolled-later
     # somebody keeps using it
-    for i in 1 2 3 4 5 6; do on input swipe 540 1500 540 1100 200; sleep 1.6; on input swipe 540 1100 540 1500 200; sleep 1.6; done
+    for i in 1 2 3; do on input swipe 540 1500 540 1130 200; sleep 2.5; on input swipe 540 1500 540 1210 200; sleep 2.5; on input swipe 540 900 540 1390 200; sleep 2.5; done
     shot 06-in-use
     sleep 24; shot 07-dimmed-again
+    "$ADB" logcat -d -s BurnGuard:D | tail -60 > shots/events.txt
     ;;
 guide)
     on am start -W -n $ID/.MainActivity; sleep 5; shot 01-first

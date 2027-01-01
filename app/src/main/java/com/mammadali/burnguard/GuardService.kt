@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.util.Log
 import android.view.Display
 import android.view.WindowInsets
 import android.view.WindowManager
@@ -120,6 +121,7 @@ class GuardService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (!awake) return
+        if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "${AccessibilityEvent.eventTypeToString(event.eventType)} ${event.packageName}")
         if (event.eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED) touched()
         when (event.eventType) {
             AccessibilityEvent.TYPE_VIEW_CLICKED -> {
@@ -312,8 +314,9 @@ class GuardService : AccessibilityService() {
         val cols = (screen.width / cell).roundToInt()
         val rows = (screen.height / cell).roundToInt()
         val after = prefs.stillAfter
-        val cells = points.stillCells(cols, rows, now, after)
-        val picked = pickStill(cells, cols, rows, untouched = now - touchedAt >= after)
+        val stuck = points.stillCells(cols, rows, now, after, outlived = 3)
+        val page = if (now - touchedAt >= after) points.stillCells(cols, rows, now, after) else null
+        val picked = pickStill(stuck, page, cols, rows)
         pageRests = picked.any { it == PAGE_DIM }
         val dims = FloatArray(picked.size) { i ->
             val x = (i % cols + 0.5f) * cell
@@ -371,6 +374,7 @@ class GuardService : AccessibilityService() {
     private fun Rect.toArea() = Area(left, top, right, bottom)
 
     private companion object {
+        const val TAG = "BurnGuard"
         const val AWAKE_MS = 3000L
         const val TICK_MS = 5000L
         const val SAVE_MS = 30_000L

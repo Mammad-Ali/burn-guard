@@ -55,11 +55,11 @@ class LogicTest {
             if (x in 31..34 && y in 31..34) 250f else video
         }
         for (i in 0..12) tracker.add(frame(if (i % 2 == 0) 60f else 220f), i * 10_000L)
-        val cells = tracker.stillCells(4, 4, 120_000, 120_000)
+        val cells = tracker.stillCells(4, 4, 120_000, 120_000, outlived = 3)
         assertEquals(0.16f, cells[15], 0.001f)
         assertEquals(1, cells.count { it > 0f })
-        assertEquals(listOf(15), pickStill(cells, 4, 4, untouched = false).dimmed())
-        assertEquals(listOf(15), pickStill(cells, 4, 4, untouched = true).dimmed())
+        assertEquals(listOf(15), pickStill(cells, null, 4, 4).dimmed())
+        assertEquals(listOf(15), pickStill(cells, cells, 4, 4).dimmed())
     }
 
     @Test
@@ -82,28 +82,45 @@ class LogicTest {
     fun `a page nobody touches rests evenly`() {
         // a dark picture on rows 4 and 5 still belongs to the page
         val page = FloatArray(200) { if (it / 10 in 4..5) 0f else 1f }
-        assertTrue(pickStill(page, 10, 20, untouched = true).all { it == PAGE_DIM })
+        assertTrue(pickStill(FloatArray(200), page, 10, 20).all { it == PAGE_DIM })
     }
 
     @Test
     fun `a video above a still page stays bright`() {
         val page = FloatArray(200) { if (it / 10 < 7) 0f else 1f }
-        assertEquals((70 until 200).toList(), pickStill(page, 10, 20, untouched = true).dimmed())
+        assertEquals((70 until 200).toList(), pickStill(FloatArray(200), page, 10, 20).dimmed())
     }
 
     @Test
-    fun `no patches while somebody scrolls`() {
-        // text moved on the left, the plain background on the right did not
-        val page = FloatArray(200) { if (it % 10 < 5 && it / 10 % 3 != 0) 0f else if (it % 10 == 5) 0.5f else 1f }
-        val picked = pickStill(page, 10, 20, untouched = false)
-        assertTrue(picked.dimmed().all { it / 10 < 3 || it / 10 >= 17 })
-        for (y in 0 until 20) assertEquals(1, (0 until 10).map { picked[y * 10 + it] }.distinct().size)
+    fun `a page in use is left alone, a fixed bar is not`() {
+        // black text moves over a white page, the two lowest rows are a fixed bar
+        val tracker = StillTracker(40, 80)
+        fun frame(scroll: Int) = FloatArray(3200) { i ->
+            val x = i % 40
+            val y = i / 40
+            if (y < 72 && x in 6..28 && (y + scroll) % 9 < 3) 20f else 240f
+        }
+        for (i in 0..14) tracker.add(frame(i * 2), i * 10_000L)
+        val stuck = tracker.stillCells(10, 20, 140_000, 120_000, outlived = 3)
+        assertEquals((180 until 200).toList(), pickStill(stuck, null, 10, 20).dimmed())
+    }
+
+    @Test
+    fun `one scroll does not make smudges`() {
+        val tracker = StillTracker(40, 80)
+        fun frame(scroll: Int) = FloatArray(3200) { i ->
+            if (i % 40 in 6..28 && (i / 40 + scroll) % 9 < 3) 20f else 240f
+        }
+        for (i in 0..13) tracker.add(frame(0), i * 10_000L)
+        tracker.add(frame(4), 131_000)
+        val stuck = tracker.stillCells(10, 20, 131_000, 120_000, outlived = 3)
+        assertTrue(pickStill(stuck, null, 10, 20).dimmed().isEmpty())
     }
 
     @Test
     fun `a fixed bar at the bottom is dimmed while the feed moves`() {
         val page = FloatArray(200) { if (it / 10 >= 18) 1f else 0f }
-        assertEquals((180 until 200).toList(), pickStill(page, 10, 20, untouched = false).dimmed())
+        assertEquals((180 until 200).toList(), pickStill(page, null, 10, 20).dimmed())
     }
 
     @Test
