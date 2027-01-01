@@ -51,6 +51,8 @@ jobs:
       fail-fast: false
       matrix:
         part: [bars, test, layouts]
+    env:
+      ANDROID_AVD_HOME: ${{ github.workspace }}/avd
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -63,10 +65,12 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Install the emulator
         run: |
+          mkdir -p "$ANDROID_AVD_HOME"
           SDKMANAGER=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
           yes | "$SDKMANAGER" "emulator" "platform-tools" "system-images;android-35;google_apis;x86_64" > /dev/null
           echo no | "$(dirname "$SDKMANAGER")/avdmanager" create avd -n check -k "system-images;android-35;google_apis;x86_64" -d pixel_6
       - name: Check on Android 15
+        timeout-minutes: 6
         run: bash tool/emulator_check.sh ${{ matrix.part }}
       - uses: actions/upload-artifact@v4
         if: always()

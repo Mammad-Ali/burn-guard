@@ -7,9 +7,18 @@ ID=com.mammadali.burnguard
 mkdir -p shots
 
 "$ANDROID_HOME/emulator/emulator" -avd check -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > shots/emulator.log 2>&1 &
+EMULATOR=$!
 ADB="$ANDROID_HOME/platform-tools/adb"
-"$ADB" wait-for-device
-until [ "$("$ADB" shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 1; done
+
+# stop right away if the emulator quits or never boots
+for i in $(seq 180); do
+    [ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+    if ! kill -0 $EMULATOR 2>/dev/null || [ "$i" = 180 ]; then
+        echo "emulator did not start"; tail -20 shots/emulator.log; exit 1
+    fi
+    sleep 1
+done
+echo "booted after ${SECONDS}s"
 "$ADB" root; sleep 2; "$ADB" wait-for-device
 
 failed=0
@@ -82,4 +91,5 @@ on dumpsys window windows | grep -A25 'Burn Guard .* strip}:' | grep -E 'Window 
 "$ADB" logcat -d | grep -iE "burnguard|AndroidRuntime" > shots/log.txt
 "$ADB" emu kill
 if grep -q "$ID" shots/crash.txt; then cat shots/crash.txt; failed=1; fi
+echo "finished after ${SECONDS}s"
 exit $failed
