@@ -1,6 +1,14 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
+}
+
+// the signing key is not in the repo. without it the build uses the debug key
+val key = Properties().apply {
+    val file = rootProject.file("key.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
 }
 
 android {
@@ -13,18 +21,19 @@ android {
         applicationId = "com.mammadali.burnguard"
         minSdk = 31
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "0.1.1"
     }
 
-    // test builds share one key, so a new apk installs over the old one
     signingConfigs {
-        getByName("debug") {
-            storeFile = file("debug.keystore")
-            storeType = "PKCS12"
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+        if (key.containsKey("storeFile")) {
+            create("release") {
+                storeFile = rootProject.file(key.getProperty("storeFile"))
+                storeType = "PKCS12"
+                storePassword = key.getProperty("storePassword")
+                keyAlias = key.getProperty("keyAlias")
+                keyPassword = key.getProperty("keyPassword")
+            }
         }
     }
 
@@ -33,7 +42,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 
