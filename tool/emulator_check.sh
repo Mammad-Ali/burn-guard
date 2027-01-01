@@ -1,6 +1,6 @@
 #!/bin/bash
 # boots an emulator, installs the apk and checks one part of the app
-# usage: emulator_check.sh bars|layouts|test|apps|still|guide|more|extras
+# usage: emulator_check.sh bars|layouts|test|apps|still|guide|more|extras|update
 set -u
 PART=$1
 ID=com.mammadali.burnguard
@@ -79,6 +79,25 @@ settle() {
     rules guard
     on cat /data/data/$ID/shared_prefs/guard.xml | tr -d '\n'; echo
 }
+# finds a button by its text and taps it
+tap_text() {
+    for _ in $(seq 15); do
+        on uiautomator dump /data/local/tmp/ui.xml > /dev/null 2>&1
+        "$ADB" pull /data/local/tmp/ui.xml ui.xml > /dev/null 2>&1
+        at=$(python3 -c '
+import re, sys
+for node in re.findall(r"<node [^>]*>", open("ui.xml", encoding="utf8").read()):
+    if re.search("text=\"" + sys.argv[1] + "\"", node, re.I):
+        l, t, r, b = map(int, re.findall(r"\d+", re.search("bounds=\"([^\"]*)", node)[1]))
+        print((l + r) // 2, (t + b) // 2)
+        break
+' "$1" 2>/dev/null)
+        [ -n "$at" ] && { on input tap $at; echo "tapped $1 at $at"; return; }
+        sleep 1
+    done
+    echo "FAIL: no $1 on the screen"; failed=1
+}
+version() { on dumpsys package $ID | grep -m1 versionName | tr -d ' \r'; }
 veils() { on dumpsys window windows | grep -c 'Window{.*Burn Guard veil}:'; }
 veil() {
     for _ in $(seq 20); do
@@ -166,6 +185,21 @@ still)
     shot 06-in-use
     sleep 24; shot 07-dimmed-again
     "$ADB" logcat -d -s BurnGuard:D | tail -60 > shots/events.txt
+    ;;
+update)
+    settle < /dev/null
+    # uiautomator needs a screen that stands still
+    on settings put global animator_duration_scale 0
+    on cmd appops set $ID REQUEST_INSTALL_PACKAGES allow
+    echo "before: $(version)"
+    on am start -W -n $ID/.MainActivity; sleep 8; shot 01-card
+    tap_text Update; sleep 1; shot 02-loading
+    sleep 8; shot 03-android-asks
+    tap_text Update
+    for _ in $(seq 30); do [ "$(version)" != "versionName=0.9" ] && break; sleep 1; done
+    echo "after: $(version)"
+    [ "$(version)" = "versionName=0.9" ] && { echo "FAIL: still the old version"; failed=1; }
+    sleep 3; on am start -W -n $ID/.MainActivity; sleep 5; shot 04-after
     ;;
 guide)
     on am start -W -n $ID/.MainActivity; sleep 5; shot 01-first

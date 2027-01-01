@@ -4,6 +4,8 @@ I created this app to solve a global problem: screen burn-in on OLED phones.
 
 Millions of Android phones have OLED screens, and the parts that never move, like the status and navigation bars, slowly leave permanent marks on them. Burn Guard slows that down.
 
+![Burn Guard screens](docs/screens.png)
+
 ## What it does
 
 - **Bars**: a soft shadow over the status and navigation bars. It gets out of the way in full-screen video, when you pull down the notification shade and when you press a navigation button

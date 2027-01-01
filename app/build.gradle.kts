@@ -21,8 +21,10 @@ android {
         applicationId = "com.mammadali.burnguard"
         minSdk = 31
         targetSdk = 36
-        versionCode = 10
-        versionName = "1.0.0"
+        // ci also builds an old version, to try the update on it
+        val old = providers.gradleProperty("asOld").isPresent
+        versionCode = if (old) 1 else 10
+        versionName = if (old) "0.9" else "1.0.0"
     }
 
     signingConfigs {

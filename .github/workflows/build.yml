@@ -10,6 +10,10 @@ on:
         description: Run the app on an emulator and take screenshots
         type: boolean
         default: true
+      update:
+        description: Install an old version and update it from the newest release
+        type: boolean
+        default: false
 
 concurrency:
   group: build-${{ github.ref }}
@@ -98,6 +102,55 @@ jobs:
           name: shots-${{ matrix.part }}
           path: shots
 
+  update:
+    if: github.event_name == 'workflow_dispatch' && inputs.update
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ANDROID_AVD_HOME: ${{ github.workspace }}/avd
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Restore the signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          [ -n "$KEYSTORE_B64" ] || { echo "no signing key"; exit 1; }
+          mkdir -p keys
+          echo "$KEYSTORE_B64" | base64 --decode > keys/burn-guard.p12
+          {
+            echo "storeFile=keys/burn-guard.p12"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=burnguard"
+            echo "keyPassword=$KEYSTORE_PASSWORD"
+          } > key.properties
+      - run: ./gradlew assembleRelease -PasOld --stacktrace
+      - run: cp app/build/outputs/apk/release/app-release.apk BurnGuard.apk
+      - name: Allow KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install the emulator
+        run: |
+          mkdir -p "$ANDROID_AVD_HOME"
+          SDKMANAGER=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          yes | "$SDKMANAGER" "emulator" "platform-tools" "system-images;android-35;default;x86_64" > /dev/null
+          echo no | "$(dirname "$SDKMANAGER")/avdmanager" create avd -n check -k "system-images;android-35;default;x86_64" -d pixel_6
+      - name: Update on Android 15
+        timeout-minutes: 6
+        run: bash tool/emulator_check.sh update
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-update
+          path: shots
+
   # a tag like v1.0.0 makes a release, and the app finds its updates there
   release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -114,5 +167,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          grep -q "versionName = \"${GITHUB_REF_NAME#v}\"" app/build.gradle.kts || { echo "the tag and versionName differ"; exit 1; }
+          grep "versionName" app/build.gradle.kts | grep -q "\"${GITHUB_REF_NAME#v}\"" || { echo "the tag and versionName differ"; exit 1; }
           gh release create "$GITHUB_REF_NAME" BurnGuard.apk --title "Burn Guard ${GITHUB_REF_NAME#v}" --notes-file .github/release-notes.md
