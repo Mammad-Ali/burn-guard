@@ -20,15 +20,15 @@ import org.json.JSONObject
 
 data class Update(val version: String, val notes: String, val url: String, val size: Long)
 
-// reads github's answer about the latest release
-fun parseRelease(text: String): Update? {
+private const val RELEASES = "https://github.com/Mammad-Ali/burn-guard/releases"
+
+// reads the small file that comes with every release. the address of the apk is not in it,
+// so a wrong file can't send anybody to another place
+fun parseUpdate(text: String): Update? {
     val json = JSONObject(text)
-    val assets = json.optJSONArray("assets") ?: return null
-    val apk = (0 until assets.length()).map { assets.getJSONObject(it) }
-        .find { it.optString("name").endsWith(".apk") } ?: return null
-    val url = apk.optString("browser_download_url")
-    if (!url.startsWith("https://github.com/")) return null
-    return Update(json.optString("tag_name").removePrefix("v"), json.optString("body").trim(), url, apk.optLong("size"))
+    val version = json.optString("version")
+    if (!Regex("\\d+(\\.\\d+)*").matches(version)) return null
+    return Update(version, json.optString("notes").trim(), "$RELEASES/download/v$version/BurnGuard.apk", json.optLong("size"))
 }
 
 fun isNewer(version: String, than: String): Boolean {
@@ -44,7 +44,8 @@ fun isNewer(version: String, than: String): Boolean {
 
 // the only part of the app that uses the internet
 object Updater {
-    private const val LATEST = "https://api.github.com/repos/Mammad-Ali/burn-guard/releases/latest"
+    // not github's api, it allows only 60 questions an hour for everybody behind one address
+    private const val LATEST = "$RELEASES/latest/download/update.json"
 
     var available by mutableStateOf<Update?>(null)
     // from 0 to 1 while the file is coming
@@ -56,7 +57,7 @@ object Updater {
 
     // false when github could not be reached. call it off the main thread
     fun check(context: Context): Boolean = try {
-        val update = parseRelease(open(LATEST).inputStream.bufferedReader().use { it.readText() })
+        val update = parseUpdate(open(LATEST).inputStream.bufferedReader().use { it.readText() })
         available = update?.takeIf { isNewer(it.version, version(context)) }
         Prefs(context).checkedAt = System.currentTimeMillis()
         true

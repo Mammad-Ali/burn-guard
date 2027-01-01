@@ -168,4 +168,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           grep "versionName" app/build.gradle.kts | grep -q "\"${GITHUB_REF_NAME#v}\"" || { echo "the tag and versionName differ"; exit 1; }
-          gh release create "$GITHUB_REF_NAME" BurnGuard.apk --title "Burn Guard ${GITHUB_REF_NAME#v}" --notes-file .github/release-notes.md
+          jq -n --arg version "${GITHUB_REF_NAME#v}" --rawfile notes .github/release-notes.md \
+            --argjson size "$(stat -c %s BurnGuard.apk)" '{version: $version, notes: $notes, size: $size}' > update.json
+          gh release create "$GITHUB_REF_NAME" BurnGuard.apk update.json --title "Burn Guard ${GITHUB_REF_NAME#v}" --notes-file .github/release-notes.md

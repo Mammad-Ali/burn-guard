@@ -8,24 +8,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UpdateTest {
-    private fun release(url: String, name: String = "BurnGuard.apk") = """
-        {"tag_name": "v1.1.0", "body": "New things\n", "assets": [
-          {"name": "notes.txt", "browser_download_url": "https://github.com/x", "size": 1},
-          {"name": "$name", "browser_download_url": "$url", "size": 2000}]}
-    """
-
     @Test
-    fun `reads the apk from a release`() {
+    fun `reads the update file`() {
         val url = "https://github.com/Mammad-Ali/burn-guard/releases/download/v1.1.0/BurnGuard.apk"
-        assertEquals(Update("1.1.0", "New things", url, 2000), parseRelease(release(url)))
+        assertEquals(
+            Update("1.1.0", "New things", url, 2000),
+            parseUpdate("""{"version": "1.1.0", "notes": "New things\\n", "size": 2000}"""),
+        )
     }
 
     @Test
-    fun `refuses other places and releases without an apk`() {
-        assertNull(parseRelease(release("https://example.com/BurnGuard.apk")))
-        assertNull(parseRelease(release("http://github.com/BurnGuard.apk")))
-        assertNull(parseRelease(release("https://github.com/a", name = "source.zip")))
-        assertNull(parseRelease("""{"message": "Not Found"}"""))
+    fun `refuses a version that is not a number`() {
+        assertNull(parseUpdate("""{"version": "1.1/../../../other/app"}"""))
+        assertNull(parseUpdate("""{"version": ""}"""))
+        assertNull(parseUpdate("{}"))
     }
 
     @Test
