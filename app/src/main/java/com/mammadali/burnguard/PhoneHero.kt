@@ -93,7 +93,7 @@ private fun Turn.circle(x: Float, y: Float, r: Float, z: Float) =
 // a phone that never stands still, and turns with a finger.
 // bars and still are how much light those parts give off, from 0 to 1
 @Composable
-fun PhoneHero(bars: Float, still: Float, mask: Mask, modifier: Modifier = Modifier) {
+fun PhoneHero(bars: Float, still: Float, mask: Mask, modifier: Modifier = Modifier, turns: Boolean = true) {
     val clock = rememberSlowClock()
     val spin = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
@@ -101,7 +101,7 @@ fun PhoneHero(bars: Float, still: Float, mask: Mask, modifier: Modifier = Modifi
     val screen = remember { outline(HALF_W - 0.03f, HALF_H - 0.03f, 0.105f) }
 
     Canvas(
-        modifier.pointerInput(Unit) {
+        if (!turns) modifier else modifier.pointerInput(Unit) {
             fun settle() = scope.launch {
                 // back to the front, the short way round
                 val home = (spin.value / TURN).roundToInt() * TURN
@@ -157,8 +157,10 @@ private fun DrawScope.sides(turn: Turn, body: List<P2>) {
         val dy = b.y - a.y
         val len = hypot(dx, dy).coerceAtLeast(0.0001f)
         val shade = lerp(Color(0xFF2B2B2B), Color(0xFFE6E6E6), turn.light(dy / len, -dx / len))
-        // a little longer than needed, so no hairline shows between neighbours
-        drawPath(shape(listOf(p[0], p[1] + (p[1] - p[0]) * 0.1f, p[2] + (p[2] - p[3]) * 0.1f, p[3])), shade)
+        // one pixel longer than needed, so no hairline shows between neighbours
+        val along = p[1] - p[0]
+        val more = along / along.getDistance().coerceAtLeast(1f)
+        drawPath(shape(listOf(p[0], p[1] + more, p[2] + more, p[3])), shade)
     }
 }
 

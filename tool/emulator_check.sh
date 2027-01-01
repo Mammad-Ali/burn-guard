@@ -22,7 +22,8 @@ echo "booted after ${SECONDS}s"
 "$ADB" root; sleep 2; "$ADB" wait-for-device
 
 failed=0
-on() { "$ADB" shell "$@"; }
+# without /dev/null adb would eat the input of the script
+on() { "$ADB" shell "$@" < /dev/null; }
 shot() { "$ADB" exec-out screencap -p > "shots/$1.png"; echo "shot $1"; }
 strips() { on dumpsys window windows | grep -c 'Window{.*Burn Guard .* strip}:'; }
 navbar() { on cmd overlay enable-exclusive --category "com.android.internal.systemui.navbar.$1"; }
@@ -163,9 +164,10 @@ still)
     ;;
 guide)
     on am start -W -n $ID/.MainActivity; sleep 5; shot 01-first
-    for i in 2 3 4; do on input swipe 900 900 200 900 250; sleep 2; shot "0$i-page"; done
+    on input swipe 900 900 200 900 250; sleep 2; shot 02-page
+    for i in 3 4; do on input tap 540 2025; sleep 2; shot "0$i-page"; done
     guard_on; sleep 3; shot 05-ready
-    on input tap 540 2130; sleep 3; shot 06-after
+    on input tap 540 2025; sleep 3; shot 06-after
     ;;
 more)
     settle < /dev/null
@@ -198,11 +200,13 @@ extras)
     on input tap 540 1200; sleep 1
     on settings put secure screensaver_enabled 1
     on settings put secure screensaver_components $ID/.NightClockDream
-    on am start -n com.android.systemui/.Somnambulator; sleep 4; shot 04-screen-saver
+    on cmd dreams start-dreaming; sleep 4; shot 04-screen-saver
     on dumpsys dreams | grep -iE "mCurrentDream|name=" | head -2
     on input keyevent HOME; sleep 1
     on am start -a android.service.wallpaper.CHANGE_LIVE_WALLPAPER \
-        --ecn android.service.wallpaper.extra.LIVE_WALLPAPER_COMPONENT $ID/.StarWallpaper; sleep 5; shot 05-wallpaper
+        --ecn android.service.wallpaper.extra.LIVE_WALLPAPER_COMPONENT $ID/.StarWallpaper; sleep 9; shot 05-wallpaper
+    on dumpsys activity activities | grep -m1 topResumedActivity
+    on dumpsys wallpaper | grep -m3 -iE 'StarWallpaper|mWallpaperComponent'
     on input keyevent HOME
     on am start -W -n $ID/.MainActivity; sleep 5; tab 910
     on input swipe 540 1800 540 900 400; sleep 2; shot 06-widget-card

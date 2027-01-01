@@ -56,12 +56,12 @@ fun Guide(onDone: () -> Unit) {
                 Alignment.CenterHorizontally,
             ) {
                 if (page < pages.size) pages[page].let {
-                    PhoneHero(it.bars, it.still, it.mask, Modifier.fillMaxWidth().height(340.dp))
+                    PhoneHero(it.bars, it.still, it.mask, Modifier.fillMaxWidth().height(340.dp), turns = false)
                     GuideText(it.title, it.body)
                 } else {
                     PhoneHero(
                         if (GuardState.running) 0.1f else 1f, if (GuardState.running) 0.2f else 1f,
-                        if (GuardState.running) Mask.Strong else Mask.None, Modifier.fillMaxWidth().height(230.dp),
+                        if (GuardState.running) Mask.Strong else Mask.None, Modifier.fillMaxWidth().height(230.dp), turns = false,
                     )
                     if (GuardState.running) GuideText(R.string.guide_ready_title, R.string.guide_ready_body)
                     else SetupCard()
