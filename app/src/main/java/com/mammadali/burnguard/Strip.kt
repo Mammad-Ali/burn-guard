@@ -21,6 +21,8 @@ class Strip(private val context: Context, private val wm: WindowManager, private
 
     fun show(bar: Area, newEdge: Edge, newDim: Float, awake: Boolean = false) {
         val newArea = bar.withFade(newEdge)
+        // a resized cover is not always drawn again after a turn, so make a new one
+        if (area?.width != newArea.width || area?.height != newArea.height) hide()
         val added = view == null
         val current = view ?: View(context).apply { alpha = 0f }
         if (added || newEdge != edge || newDim != dim) current.background = fade(newEdge, newDim)

@@ -158,9 +158,11 @@ still)
     sleep 22; veil "bright page found" 1; shot 02-dimmed
     sleep 7; shot 03-dimmed-later
     on input swipe 540 1700 540 900 250; sleep 0.9; shot 04-scrolled
-    sleep 1.5; shot 05-scrolled-later
-    # the same with the pixel mask on
-    sleep 20; shot 06-dimmed-again
+    sleep 2; shot 05-scrolled-later
+    # somebody keeps using it
+    for i in 1 2 3 4 5 6; do on input swipe 540 1500 540 1100 200; sleep 1.6; on input swipe 540 1100 540 1500 200; sleep 1.6; done
+    shot 06-in-use
+    sleep 24; shot 07-dimmed-again
     ;;
 guide)
     on am start -W -n $ID/.MainActivity; sleep 5; shot 01-first
@@ -200,7 +202,7 @@ extras)
     on input tap 540 1200; sleep 1
     on settings put secure screensaver_enabled 1
     on settings put secure screensaver_components $ID/.NightClockDream
-    on cmd dreams start-dreaming; sleep 4; shot 04-screen-saver
+    on cmd dreams start-dreaming; sleep 8; shot 04-screen-saver
     on dumpsys dreams | grep -iE "mCurrentDream|name=" | head -2
     on input keyevent HOME; sleep 1
     on am start -a android.service.wallpaper.CHANGE_LIVE_WALLPAPER \

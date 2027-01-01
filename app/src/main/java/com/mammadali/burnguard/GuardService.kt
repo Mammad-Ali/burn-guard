@@ -70,6 +70,8 @@ class GuardService : AccessibilityService() {
     private var lookForStill = false
     private var looking = false
     private var lookedAt = 0L
+    private var touchedAt = 0L
+    private var pageRests = false
     private var coversChanged = false
     private var drawn: Triple<Mask, Int, DimMap>? = null
 
@@ -118,6 +120,7 @@ class GuardService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (!awake) return
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED) touched()
         when (event.eventType) {
             AccessibilityEvent.TYPE_VIEW_CLICKED -> {
                 // back, home or recents. the launcher draws them on some phones, so match the window
@@ -249,7 +252,18 @@ class GuardService : AccessibilityService() {
     private fun forgetStill() {
         tracker?.reset()
         handler.removeCallbacks(lookLater)
+        pageRests = false
         if (still.isEmpty) return
+        still = DimMap(still.cols, still.rows)
+        showVeil()
+    }
+
+    // a page that rested as a whole gets bright again at once
+    private fun touched() {
+        touchedAt = SystemClock.elapsedRealtime()
+        if (!pageRests) return
+        pageRests = false
+        count()
         still = DimMap(still.cols, still.rows)
         showVeil()
     }
@@ -297,11 +311,14 @@ class GuardService : AccessibilityService() {
         val cell = minOf(screen.width, screen.height) / 18f
         val cols = (screen.width / cell).roundToInt()
         val rows = (screen.height / cell).roundToInt()
-        val cells = points.stillCells(cols, rows, now, prefs.stillAfter)
-        val dims = FloatArray(cells.size) { i ->
+        val after = prefs.stillAfter
+        val cells = points.stillCells(cols, rows, now, after)
+        val picked = pickStill(cells, cols, rows, untouched = now - touchedAt >= after)
+        pageRests = picked.any { it == PAGE_DIM }
+        val dims = FloatArray(picked.size) { i ->
             val x = (i % cols + 0.5f) * cell
             val y = (i / cols + 0.5f) * cell
-            if (cells[i] && !underBar(x, y)) rules.level.still else 0f
+            if (underBar(x, y)) 0f else picked[i] * rules.level.still
         }
         val map = DimMap(cols, rows, dims)
         if (map.same(still)) return

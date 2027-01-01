@@ -56,8 +56,10 @@ class LogicTest {
         }
         for (i in 0..12) tracker.add(frame(if (i % 2 == 0) 60f else 220f), i * 10_000L)
         val cells = tracker.stillCells(4, 4, 120_000, 120_000)
-        assertTrue(cells[15])
-        assertEquals(1, cells.count { it })
+        assertEquals(0.16f, cells[15], 0.001f)
+        assertEquals(1, cells.count { it > 0f })
+        assertEquals(listOf(15), pickStill(cells, 4, 4, untouched = false).dimmed())
+        assertEquals(listOf(15), pickStill(cells, 4, 4, untouched = true).dimmed())
     }
 
     @Test
@@ -65,13 +67,43 @@ class LogicTest {
         val tracker = StillTracker(10, 10)
         tracker.add(FloatArray(100) { 40f }, 0)
         tracker.add(FloatArray(100) { 40f }, 200_000)
-        assertTrue(tracker.stillCells(2, 2, 200_000, 120_000).none { it })
+        assertTrue(tracker.stillCells(2, 2, 200_000, 120_000).none { it > 0f })
 
         tracker.add(FloatArray(100) { 200f }, 210_000)
         tracker.add(FloatArray(100) { 200f }, 400_000)
-        assertTrue(tracker.stillCells(2, 2, 400_000, 120_000).all { it })
+        assertTrue(tracker.stillCells(2, 2, 400_000, 120_000).all { it == 1f })
         tracker.add(FloatArray(100) { 230f }, 410_000)
-        assertTrue(tracker.stillCells(2, 2, 410_000, 120_000).none { it })
+        assertTrue(tracker.stillCells(2, 2, 410_000, 120_000).none { it > 0f })
+    }
+
+    private fun FloatArray.dimmed() = indices.filter { this[it] > 0f }
+
+    @Test
+    fun `a page nobody touches rests evenly`() {
+        // a dark picture on rows 4 and 5 still belongs to the page
+        val page = FloatArray(200) { if (it / 10 in 4..5) 0f else 1f }
+        assertTrue(pickStill(page, 10, 20, untouched = true).all { it == PAGE_DIM })
+    }
+
+    @Test
+    fun `a video above a still page stays bright`() {
+        val page = FloatArray(200) { if (it / 10 < 7) 0f else 1f }
+        assertEquals((70 until 200).toList(), pickStill(page, 10, 20, untouched = true).dimmed())
+    }
+
+    @Test
+    fun `no patches while somebody scrolls`() {
+        // text moved on the left, the plain background on the right did not
+        val page = FloatArray(200) { if (it % 10 < 5 && it / 10 % 3 != 0) 0f else if (it % 10 == 5) 0.5f else 1f }
+        val picked = pickStill(page, 10, 20, untouched = false)
+        assertTrue(picked.dimmed().all { it / 10 < 3 || it / 10 >= 17 })
+        for (y in 0 until 20) assertEquals(1, (0 until 10).map { picked[y * 10 + it] }.distinct().size)
+    }
+
+    @Test
+    fun `a fixed bar at the bottom is dimmed while the feed moves`() {
+        val page = FloatArray(200) { if (it / 10 >= 18) 1f else 0f }
+        assertEquals((180 until 200).toList(), pickStill(page, 10, 20, untouched = false).dimmed())
     }
 
     @Test
@@ -79,9 +111,9 @@ class LogicTest {
         val tracker = StillTracker(10, 10)
         tracker.add(FloatArray(100) { 200f }, 0)
         tracker.add(FloatArray(100) { 218f }, 130_000, settle = true)
-        assertTrue(tracker.stillCells(1, 1, 130_000, 120_000)[0])
+        assertTrue(tracker.stillCells(1, 1, 130_000, 120_000)[0] == 1f)
         tracker.add(FloatArray(100) { 216f }, 140_000)
-        assertTrue(tracker.stillCells(1, 1, 140_000, 120_000)[0])
+        assertTrue(tracker.stillCells(1, 1, 140_000, 120_000)[0] == 1f)
     }
 
     @Test

@@ -61,7 +61,7 @@ fun Guide(onDone: () -> Unit) {
                 } else {
                     PhoneHero(
                         if (GuardState.running) 0.1f else 1f, if (GuardState.running) 0.2f else 1f,
-                        if (GuardState.running) Mask.Strong else Mask.None, Modifier.fillMaxWidth().height(230.dp), turns = false,
+                        if (GuardState.running) Mask.Strong else Mask.None, Modifier.padding(top = 34.dp).fillMaxWidth().height(220.dp), turns = false,
                     )
                     if (GuardState.running) GuideText(R.string.guide_ready_title, R.string.guide_ready_body)
                     else SetupCard()
@@ -74,9 +74,10 @@ fun Guide(onDone: () -> Unit) {
                 Box(Modifier.width(if (here) 24.dp else 8.dp).height(8.dp).background(if (here) Sun else GlassLine, CircleShape))
             }
         }
-        SunButton(
-            stringResource(if (!last) R.string.next else if (GuardState.running) R.string.start else R.string.later),
-        ) { if (last) onDone() else go(pager.currentPage + 1) }
+        if (last && !GuardState.running) LineButton(stringResource(R.string.later), onDone)
+        else SunButton(stringResource(if (last) R.string.start else R.string.next)) {
+            if (last) onDone() else go(pager.currentPage + 1)
+        }
         TextButton(onDone, Modifier.height(48.dp)) {
             if (!last) Text(stringResource(R.string.skip), fontSize = 15.sp, color = Mid)
         }
