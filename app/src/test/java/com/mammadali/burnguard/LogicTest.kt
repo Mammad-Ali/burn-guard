@@ -19,17 +19,30 @@ class LogicTest {
     @Test
     fun `every pixel rests equally`() {
         for (mask in listOf(Mask.Light, Mask.Strong)) {
-            val times = mask.moves.indices.flatMap { mask.at(it) }.groupingBy { it }.eachCount()
-            assertEquals("$mask", 16, times.size)
+            val times = (0 until mask.moves).flatMap { mask.at(it) }.groupingBy { it }.eachCount()
+            assertEquals("$mask", 64, times.size)
             assertTrue("$mask", times.values.all { it == 1 })
         }
     }
 
     @Test
     fun `the mask never tints the screen`() {
-        for (mask in listOf(Mask.Light, Mask.Strong)) for (step in mask.moves.indices) {
+        for (mask in listOf(Mask.Light, Mask.Strong)) for (step in 0 until mask.moves) {
             val dots = mask.at(step)
             assertEquals("$mask $step", dots.size / 2, dots.count { (it.x + it.y) % 2 == 0 })
+        }
+    }
+
+    @Test
+    fun `the mask has no lines and no clumps`() {
+        for (mask in listOf(Mask.Light, Mask.Strong)) for (step in 0 until mask.moves) {
+            val dots = mask.at(step)
+            assertEquals(1, dots.groupBy { it.y }.values.map { it.size }.distinct().size)
+            assertEquals(1, dots.groupBy { it.x }.values.map { it.size }.distinct().size)
+            // every 4x4 block loses the same light, the screen reader counts on it
+            val blocks = dots.groupBy { it.x / 4 to it.y / 4 }.values.map { it.size }
+            assertEquals(listOf(dots.size / 4), blocks.distinct())
+            assertEquals(4, blocks.size)
         }
     }
 

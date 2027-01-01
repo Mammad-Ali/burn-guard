@@ -3,6 +3,7 @@ name: build
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       emulator:
@@ -69,7 +70,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [bars, layouts, test, apps, still]
+        part: [bars, layouts, test, apps, still, guide, more, extras]
     env:
       ANDROID_AVD_HOME: ${{ github.workspace }}/avd
     steps:
@@ -96,3 +97,22 @@ jobs:
         with:
           name: shots-${{ matrix.part }}
           path: shots
+
+  # a tag like v1.0.0 makes a release, and the app finds its updates there
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, apk]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: burn-guard-apk
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          grep -q "versionName = \"${GITHUB_REF_NAME#v}\"" app/build.gradle.kts || { echo "the tag and versionName differ"; exit 1; }
+          gh release create "$GITHUB_REF_NAME" BurnGuard.apk --title "Burn Guard ${GITHUB_REF_NAME#v}" --notes-file .github/release-notes.md

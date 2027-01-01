@@ -2,28 +2,26 @@ package com.mammadali.burnguard
 
 data class Dot(val x: Int, val y: Int)
 
-// which pixels of a 4x4 tile are off, and how the tile moves so that every pixel gets its turn.
-// red and blue sit on alternate pixels of an oled, so each pattern takes as many
-// even pixels as odd ones. a plain checkerboard would turn the whole screen pink or green
-enum class Mask(val off: List<Dot>, val moves: List<Dot>) {
-    None(emptyList(), listOf(Dot(0, 0))),
-    Light(
-        listOf(Dot(0, 0), Dot(2, 1)),
-        (0..3).flatMap { y -> listOf(Dot(0, y), Dot(1, y)) },
-    ),
+// which pixels of an 8x8 tile are off, and how the tile moves so that every pixel gets its turn.
+// each row has the same number of dots, so no lines show up. red and blue sit on alternate
+// pixels of an oled, so half of the dots are on even pixels and half on odd ones. a plain
+// checkerboard would turn the whole screen pink or green
+enum class Mask(val off: List<Dot>, val moves: Int) {
+    None(emptyList(), 1),
+    Light(listOf(0, 2, 6, 4, 1, 7, 3, 5).mapIndexed { y, x -> Dot(x, y) }, 8),
     Strong(
-        listOf(Dot(0, 0), Dot(2, 1), Dot(1, 2), Dot(3, 3)),
-        (0..3).map { Dot(it, 0) },
+        (0..7).flatMap { y ->
+            val x = listOf(0, 2, 1, 3)[y % 4]
+            listOf(Dot(x, y), Dot(x + 4, y))
+        },
+        4,
     );
 
-    val share = off.size / 16f
+    val share = off.size / 64f
 
-    fun at(step: Int): Set<Dot> {
-        val move = moves[step % moves.size]
-        return off.map { Dot((it.x + move.x) % SIZE, (it.y + move.y) % SIZE) }.toSet()
-    }
+    fun at(step: Int): Set<Dot> = off.map { Dot((it.x + step % moves) % SIZE, it.y) }.toSet()
 
     companion object {
-        const val SIZE = 4
+        const val SIZE = 8
     }
 }

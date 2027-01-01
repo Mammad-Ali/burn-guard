@@ -1,16 +1,10 @@
 package com.mammadali.burnguard
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -73,8 +67,8 @@ private fun outline(halfW: Float, halfH: Float, r: Float): List<P2> {
         P2(-halfW + r, -halfH + r) to 180,
     )
     return corners.flatMap { (c, from) ->
-        (0..10).map {
-            val a = (from + it * 9) * PI.toFloat() / 180f
+        (0..6).map {
+            val a = (from + it * 15) * PI.toFloat() / 180f
             P2(c.x + r * cos(a), c.y + r * sin(a))
         }
     }
@@ -100,13 +94,7 @@ private fun Turn.circle(x: Float, y: Float, r: Float, z: Float) =
 // bars and still are how much light those parts give off, from 0 to 1
 @Composable
 fun PhoneHero(bars: Float, still: Float, mask: Mask, modifier: Modifier = Modifier) {
-    val sway = rememberInfiniteTransition(label = "sway")
-    val t by sway.animateFloat(
-        initialValue = 0f,
-        targetValue = TURN,
-        animationSpec = infiniteRepeatable(tween(14000, easing = LinearEasing)),
-        label = "t",
-    )
+    val clock = rememberSlowClock()
     val spin = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val body = remember { outline(HALF_W, HALF_H, 0.13f) }
@@ -126,6 +114,7 @@ fun PhoneHero(bars: Float, still: Float, mask: Mask, modifier: Modifier = Modifi
             }
         },
     ) {
+        val t = clock.value * TURN / 14f
         val turn = Turn(
             yaw = 0.48f + 0.16f * sin(t) + spin.value,
             pitch = -0.22f + 0.07f * cos(t),
@@ -138,7 +127,7 @@ fun PhoneHero(bars: Float, still: Float, mask: Mask, modifier: Modifier = Modifi
         if (turn.showsFront) {
             front(turn, body, screen)
             screenLights(turn, screen, bars, still)
-            maskDots(turn, screen, mask, (t / TURN * 14).toInt())
+            maskDots(turn, screen, mask, clock.value.toInt())
             shine(turn, screen)
         } else back(turn, body)
     }
@@ -168,10 +157,8 @@ private fun DrawScope.sides(turn: Turn, body: List<P2>) {
         val dy = b.y - a.y
         val len = hypot(dx, dy).coerceAtLeast(0.0001f)
         val shade = lerp(Color(0xFF2B2B2B), Color(0xFFE6E6E6), turn.light(dy / len, -dx / len))
-        val quad = shape(p)
-        drawPath(quad, shade)
-        // hides the hairline between neighbours
-        drawPath(quad, shade, style = Stroke(1f))
+        // a little longer than needed, so no hairline shows between neighbours
+        drawPath(shape(listOf(p[0], p[1] + (p[1] - p[0]) * 0.1f, p[2] + (p[2] - p[3]) * 0.1f, p[3])), shade)
     }
 }
 
@@ -263,14 +250,14 @@ private fun DrawScope.maskDots(turn: Turn, screen: List<P2>, mask: Mask, step: I
     if (mask == Mask.None) return
     val off = mask.at(step)
     val dots = buildList {
-        for (row in 0 until 72) for (col in 0 until 36) {
+        for (row in 0 until 56) for (col in 0 until 28) {
             if (Dot(col % Mask.SIZE, row % Mask.SIZE) in off) {
-                add(turn.at(-0.45f + (col + 0.5f) * 0.025f, -0.97f + (row + 0.5f) * 0.027f, HALF_T))
+                add(turn.at(-0.45f + (col + 0.5f) * 0.0322f, -0.97f + (row + 0.5f) * 0.0347f, HALF_T))
             }
         }
     }
     clipPath(turn.path(screen, HALF_T)) {
-        drawPoints(dots, PointMode.Points, Color.Black.copy(alpha = 0.6f), size.height * 0.0065f, StrokeCap.Round)
+        drawPoints(dots, PointMode.Points, Color.Black.copy(alpha = 0.6f), size.height * 0.0075f, StrokeCap.Round)
     }
 }
 

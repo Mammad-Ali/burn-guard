@@ -35,6 +35,31 @@ class Prefs(context: Context) {
         if (rules == null) remove(APP + app) else putString(APP + app, rules.encode())
     }
 
+    var seenGuide: Boolean
+        get() = store.getBoolean("seen_guide", false)
+        set(value) = store.edit { putBoolean("seen_guide", value) }
+
+    var checkUpdates: Boolean
+        get() = store.getBoolean("check_updates", true)
+        set(value) = store.edit { putBoolean("check_updates", value) }
+
+    var checkedAt: Long
+        get() = store.getLong("checked_at", 0)
+        set(value) = store.edit { putLong("checked_at", value) }
+
+    // the version we already sent a notice about
+    var toldVersion: String?
+        get() = store.getString("told_version", null)
+        set(value) = store.edit { putString("told_version", value) }
+
+    var weeklySummary: Boolean
+        get() = store.getBoolean("weekly_summary", false)
+        set(value) = store.edit { putBoolean("weekly_summary", value) }
+
+    var summaryDay: String?
+        get() = store.getString("summary_day", null)
+        set(value) = store.edit { putString("summary_day", value) }
+
     // how long something bright has to stay before it is dimmed
     val stillAfter get() = store.getLong("still_after", 120_000)
 

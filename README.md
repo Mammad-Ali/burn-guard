@@ -4,23 +4,40 @@ I created this app to solve a global problem: screen burn-in on OLED phones.
 
 Millions of Android phones have OLED screens, and the parts that never move, like the status and navigation bars, slowly leave permanent marks on them. Burn Guard slows that down.
 
-What it does now:
+## What it does
 
-- dims the status and navigation bars while they are on screen, and gets out of the way in full-screen video, when you pull down the notification shade, or when you press a navigation button
-- a burn-in test with five full-screen colours
+- **Bars**: a soft shadow over the status and navigation bars. It gets out of the way in full-screen video, when you pull down the notification shade and when you press a navigation button
+- **Pixel mask**: a few pixels rest at a time, and the pattern moves every minute so they all take turns
+- **Still areas**: finds bright things that haven't moved for two minutes and dims only those
+- **Rules for every app**: off, light or strong, and each kind of protection on its own
+- **Light saved**: an estimate of how much less light your screen gave off, per day and per app
+- **Burn-in test**: five full-screen colours to find marks
+- **Star wallpaper, night clock and a widget**, all on black
+- Updates inside the app and an optional weekly summary
 
-It can't repair marks you already have. Nothing can, those pixels are worn out. It only keeps them from getting worse.
-
-Planned: a moving pixel mask, dimming of bright things that stay still, and a profile per app.
+It can't repair marks you already have. Nothing can, those pixels are worn out. It only slows them down.
 
 ## Install
 
-Android 12 or newer. Install the APK, open the app and turn on Burn Guard in Accessibility settings. If the switch is blocked, open App info, tap ⋮, choose "Allow restricted settings" and try again.
+Android 12 or newer. Get `BurnGuard.apk` from the releases page and open it.
 
-The app needs that permission to draw over the bars and to know when they are visible. It has no internet permission.
+- Google Play Protect may block it, because it does that with apps from outside the store that use the Accessibility permission
+- If the switch in Accessibility settings is blocked, open App info, tap ⋮ and choose "Allow restricted settings"
+
+## Privacy
+
+Burn Guard needs the Accessibility permission to draw over the bars, to see which app is open and to look for things that don't move. To do that it looks at the screen every 20 seconds or so. Each look stays on the phone and is deleted right away.
+
+The internet is used only to ask GitHub for a newer version, and you can turn the daily check off. No account, no ads, no tracking.
+
+## Good to know
+
+Your own screenshots show the covers too, because Android has no way to leave them out. Turn Burn Guard off for a moment if you need a clean one.
 
 ## Build
 
     ./gradlew assembleRelease
 
 Needs JDK 21 and the Android SDK. `tool/make_icon.py` draws the icon, `tool/emulator_check.sh` is the emulator run from CI.
+
+Made by Ali Mammadli.

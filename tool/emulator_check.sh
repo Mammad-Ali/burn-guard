@@ -1,6 +1,6 @@
 #!/bin/bash
 # boots an emulator, installs the apk and checks one part of the app
-# usage: emulator_check.sh bars|test|layouts
+# usage: emulator_check.sh bars|layouts|test|apps|still|guide|more|extras
 set -u
 PART=$1
 ID=com.mammadali.burnguard
@@ -64,13 +64,19 @@ guard_on() {
     failed=1
 }
 
-# settings of the app, written before it starts for the first time
+# writes the app's settings. a tap on the widget makes the app create the files first,
+# then only their text is replaced
 rules() {
-    dir=/data/data/$ID/shared_prefs
-    on mkdir -p $dir
-    { echo "<map><boolean name=\"ready\" value=\"true\" />"; cat; echo "</map>"; } > guard.xml
-    "$ADB" push guard.xml $dir/guard.xml > /dev/null
-    on "chown -R \$(stat -c %u:%g /data/data/$ID) $dir && restorecon -R $dir"
+    "$ADB" push guard.xml /data/local/tmp/$1.xml > /dev/null
+    # a new file needs the same owner and label as the one the app made
+    on "cd /data/data/$ID/shared_prefs && { [ -e $1.xml ] || { cp guard.xml $1.xml; chown \$(stat -c %u:%g guard.xml) $1.xml; chmod 660 $1.xml; chcon \$(ls -Z guard.xml | cut -d' ' -f1) $1.xml; }; } && cat /data/local/tmp/$1.xml > $1.xml"
+}
+settle() {
+    on am broadcast -n $ID/.GuardWidget -a $ID.TOGGLE > /dev/null; sleep 2
+    on "kill \$(pidof $ID)"; sleep 1
+    { echo "<map><boolean name=\"ready\" value=\"true\" /><boolean name=\"seen_guide\" value=\"true\" />"; cat; echo "</map>"; } > guard.xml
+    rules guard
+    on cat /data/data/$ID/shared_prefs/guard.xml | tr -d '\n'; echo
 }
 veils() { on dumpsys window windows | grep -c 'Window{.*Burn Guard veil}:'; }
 veil() {
@@ -86,6 +92,7 @@ tab() { on input tap "$1" 2160; sleep 2; }
 
 case $PART in
 bars)
+    settle < /dev/null
     on am start -W -a android.settings.SETTINGS; sleep 3; shot 01-plain
     guard_on
     expect "three buttons" 2; veil "pixel mask" 1; sleep 1; shot 02-light
@@ -98,7 +105,7 @@ bars)
     expect "shade closed" 2
     ;;
 layouts)
-    echo '<string name="others">Strong,true,true,true,true</string>' | rules
+    echo '<string name="others">Strong,true,true,true,true</string>' | settle
     guard_on
     navbar gestural
     on am start -W -a android.settings.SETTINGS
@@ -110,30 +117,31 @@ layouts)
     expect "landscape" 2; sleep 1; shot 02-landscape-strong
     ;;
 test)
-    on am start -W -n $ID/.MainActivity; sleep 4; shot 01-setup
+    settle < /dev/null
+    on am start -W -n $ID/.MainActivity; sleep 5; shot 01-setup
     guard_on
     expect "home screen" 2; sleep 2; shot 02-guard
     on input swipe 300 800 760 800 1600 & sleep 1.2; shot 03-turning; wait $!
     on input swipe 300 800 1000 800 250; sleep 0.3; shot 04-spinning
     sleep 2; on input swipe 540 1800 540 500 300; sleep 1.5; shot 05-guard-scrolled
-    tab 870; shot 06-test
+    tab 660; shot 06-test
     on am start -W -n $ID/.TestActivity
     expect "colour test" 0; veil "colour test" 0; shot 07-grey
     for c in red green blue white; do on input tap 540 1200; sleep 1; shot "08-$c"; done
     on input tap 540 1200; sleep 1
     expect "back in the app" 2
-    sleep 25; tab 200; sleep 1; shot 09-light-saved
+    sleep 25; tab 170; sleep 1; shot 09-light-saved
     ;;
 apps)
     { echo '<string name="app:com.android.settings">Off,true,true,true,true</string>'
-      echo '<string name="app:com.android.messaging">Strong,true,false,true,false</string>'; } | rules
+      echo '<string name="app:com.android.messaging">Strong,true,false,true,false</string>'; } | settle
     guard_on
     on am start -W -a android.settings.SETTINGS
     expect "app set to off" 0; veil "app set to off" 0; shot 01-off
     on input keyevent HOME
     expect "other app" 2; veil "other app" 1
     on am start -W -n $ID/.MainActivity; sleep 4
-    tab 540; sleep 2; shot 02-apps
+    tab 420; sleep 2; shot 02-apps
     on input tap 540 1000; sleep 2; shot 03-app
     on input tap 880 520; sleep 1.5; shot 04-app-strong
     on input swipe 540 1800 540 500 300; sleep 1.5; shot 05-app-scrolled
@@ -142,7 +150,7 @@ apps)
     ;;
 still)
     { echo '<string name="others">Strong,true,false,true,true</string>'
-      echo '<long name="still_after" value="12000" />'; } | rules
+      echo '<long name="still_after" value="12000" />'; } | settle
     guard_on
     on am start -W -a android.settings.SETTINGS
     expect "bars" 2; shot 01-before; veil "nothing still yet" 0
@@ -152,6 +160,52 @@ still)
     sleep 1.5; shot 05-scrolled-later
     # the same with the pixel mask on
     sleep 20; shot 06-dimmed-again
+    ;;
+guide)
+    on am start -W -n $ID/.MainActivity; sleep 5; shot 01-first
+    for i in 2 3 4; do on input swipe 900 900 200 900 250; sleep 2; shot "0$i-page"; done
+    guard_on; sleep 3; shot 05-ready
+    on input tap 540 2130; sleep 3; shot 06-after
+    ;;
+more)
+    settle < /dev/null
+    guard_on
+    on am start -W -n $ID/.MainActivity; sleep 5
+    tab 910; shot 01-more
+    on input swipe 540 1800 540 300 400; sleep 2; shot 02-more-down
+    on input swipe 540 1800 540 300 400; sleep 2; shot 03-more-end
+    on input tap 540 1830; sleep 2; shot 04-about
+    on input swipe 540 1800 540 300 400; sleep 2; shot 05-about-down
+    ;;
+extras)
+    echo '<boolean name="weekly_summary" value="true" />' | settle
+    on pm grant $ID android.permission.POST_NOTIFICATIONS
+    # a sunday evening with a week of numbers
+    on settings put global auto_time 0
+    on "date 010318102027.00" > /dev/null
+    echo '<map><string name="2027-01-03">com.android.settings=3000.0:600.0;com.android.messaging=500.0:200.0</string></map>' > guard.xml
+    rules light
+    guard_on
+    for _ in $(seq 40); do
+        on dumpsys notification --noredact | grep -q "pkg=$ID" && break; sleep 1
+    done
+    on dumpsys notification --noredact | grep -E "android.(title|text)=.*(less light|hardest)" | head -2
+    on cmd statusbar expand-notifications; sleep 2; shot 01-summary
+    on cmd statusbar collapse
+    on am start -W -n $ID/.NightClockActivity; sleep 2; shot 02-clock
+    expect "night clock" 0
+    sleep 15; shot 03-clock-later
+    on input tap 540 1200; sleep 1
+    on settings put secure screensaver_enabled 1
+    on settings put secure screensaver_components $ID/.NightClockDream
+    on am start -n com.android.systemui/.Somnambulator; sleep 4; shot 04-screen-saver
+    on dumpsys dreams | grep -iE "mCurrentDream|name=" | head -2
+    on input keyevent HOME; sleep 1
+    on am start -a android.service.wallpaper.CHANGE_LIVE_WALLPAPER \
+        --ecn android.service.wallpaper.extra.LIVE_WALLPAPER_COMPONENT $ID/.StarWallpaper; sleep 5; shot 05-wallpaper
+    on input keyevent HOME
+    on am start -W -n $ID/.MainActivity; sleep 5; tab 910
+    on input swipe 540 1800 540 900 400; sleep 2; shot 06-widget-card
     ;;
 esac
 

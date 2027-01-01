@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -47,6 +48,7 @@ private enum class Tab(val title: Int, val icon: Int) {
     Guard(R.string.guard, R.drawable.ic_guard),
     Apps(R.string.apps, R.drawable.ic_apps),
     Test(R.string.test, R.drawable.ic_test),
+    More(R.string.more, R.drawable.ic_more),
 }
 
 // room under every page for the floating tabs
@@ -66,9 +68,15 @@ private fun Home() {
     val context = LocalContext.current
     val prefs = remember { Prefs(context) }
     var tab by rememberSaveable { mutableStateOf(Tab.Guard) }
+    var guide by rememberSaveable { mutableStateOf(!prefs.seenGuide) }
+    UpdateCheck(prefs)
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         Stars(Modifier.fillMaxSize())
+        if (guide) {
+            Guide { guide = false; prefs.seenGuide = true }
+            return@Box
+        }
         Box(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
             contentAlignment = Alignment.TopCenter,
@@ -87,6 +95,7 @@ private fun Home() {
                     Tab.Guard -> GuardTab(prefs, Modifier.padding(top = 12.dp, bottom = TABS_SPACE))
                     Tab.Apps -> AppsTab(prefs, TABS_SPACE)
                     Tab.Test -> TestTab(Modifier.padding(top = 12.dp, bottom = TABS_SPACE))
+                    Tab.More -> MoreTab(prefs, TABS_SPACE) { guide = true }
                 }
             }
         }
@@ -102,9 +111,9 @@ private fun Home() {
             height = 62.dp,
         ) { option, color ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(option.icon), null, tint = color)
-                Spacer(Modifier.width(7.dp))
-                Text(stringResource(option.title), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = color)
+                Icon(painterResource(option.icon), null, Modifier.size(19.dp), tint = color)
+                Spacer(Modifier.width(5.dp))
+                Text(stringResource(option.title), fontSize = 14.sp, maxLines = 1, fontWeight = FontWeight.SemiBold, color = color)
             }
         }
     }

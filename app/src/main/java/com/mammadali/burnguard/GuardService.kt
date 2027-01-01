@@ -40,7 +40,10 @@ class GuardService : AccessibilityService() {
         }
     }
     private val prefsListener =
-        SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refresh() }
+        SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            refresh()
+            if (key == "on") GuardWidget.draw(this)
+        }
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == Intent.ACTION_SCREEN_ON) wake() else sleep()
@@ -60,6 +63,7 @@ class GuardService : AccessibilityService() {
     private var step = 0
     private var countedAt = 0L
     private var savedAt = 0L
+    private var checking = false
 
     private var tracker: StillTracker? = null
     private var still = DimMap(1, 1)
@@ -84,6 +88,7 @@ class GuardService : AccessibilityService() {
         )
         GuardState.running = true
         GuardState.refresh = { refresh() }
+        GuardWidget.draw(this)
         if (getSystemService(PowerManager::class.java).isInteractive) wake()
     }
 
@@ -99,6 +104,7 @@ class GuardService : AccessibilityService() {
             GuardState.running = false
             GuardState.refresh = null
             GuardState.covered = Bars()
+            GuardWidget.draw(this)
         }
         return super.onUnbind(intent)
     }
@@ -128,6 +134,7 @@ class GuardService : AccessibilityService() {
         if (awake) return
         awake = true
         looking = false
+        checking = false
         countedAt = SystemClock.elapsedRealtime()
         refresh()
         handler.postDelayed(tick, TICK_MS)
@@ -326,6 +333,18 @@ class GuardService : AccessibilityService() {
         savedAt = SystemClock.elapsedRealtime()
         stats.save()
         GuardState.statsVersion++
+        GuardWidget.draw(this)
+        Notices.weekly(this, prefs)
+        if (checkIsDue(prefs) && !checking) {
+            checking = true
+            worker.execute {
+                Updater.check(this)
+                handler.post {
+                    checking = false
+                    Notices.update(this, prefs)
+                }
+            }
+        }
     }
 
     private fun AccessibilityWindowInfo.isSystem() = type == AccessibilityWindowInfo.TYPE_SYSTEM

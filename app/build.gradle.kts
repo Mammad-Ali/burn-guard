@@ -21,8 +21,8 @@ android {
         applicationId = "com.mammadali.burnguard"
         minSdk = 31
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.2"
+        versionCode = 10
+        versionName = "1.0.0"
     }
 
     signingConfigs {
@@ -65,4 +65,5 @@ dependencies {
     implementation("androidx.core:core-ktx:1.20.0")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

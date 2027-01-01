@@ -3,7 +3,7 @@
     <string name="app_name">Burn Guard</string>
 
     <string name="service_summary">Protects the screen from burn-in</string>
-    <string name="service_description">Burn Guard puts see-through covers over the parts of the screen that wear out first.\n\nIt needs this permission to draw over the bars, to know which app is open, and to look at the screen for bright things that do not move. Each look is deleted right away. It does not read your text, has no internet access and sends nothing anywhere.</string>
+    <string name="service_description">Burn Guard puts see-through covers over the parts of the screen that wear out first.\n\nIt needs this permission to draw over the bars, to know which app is open, and to look at the screen for bright things that do not move. Each look is deleted right away. It does not read your text and sends nothing about you anywhere. The internet is used only to look for updates.</string>
 
     <string name="guard">Guard</string>
     <string name="apps">Apps</string>
@@ -67,4 +67,68 @@
     <string name="found_body">Turn the screen off for a few hours and test again. If the mark is gone, it was only a shadow. If it is still there, it is burn-in.</string>
     <string name="limits_title">What no app can do</string>
     <string name="limits_body">Burn-in can’t be repaired, those pixels are worn out. Burn Guard only slows it down, for new marks and for old ones.</string>
+
+    <string name="more">More</string>
+    <string name="more_sub">Extras, updates and about</string>
+
+    <string name="wallpaper_title">Star wallpaper</string>
+    <string name="wallpaper_body">Slow white stars on pure black, so your home screen is never still. It stops when an app is open.</string>
+    <string name="wallpaper_set">Set as wallpaper</string>
+    <string name="clock_title">Night clock</string>
+    <string name="clock_body">A dim clock on black that slowly wanders over the screen. Use it as a screen saver while your phone is charging.</string>
+    <string name="clock_show">Show it now</string>
+    <string name="clock_set">Screen saver settings</string>
+    <string name="widget_title">Home screen widget</string>
+    <string name="widget_body">Light saved today, and protection on or off with one tap</string>
+    <string name="widget_add">Add the widget</string>
+    <string name="widget_on">On</string>
+    <string name="widget_setup">Set up</string>
+
+    <string name="weekly_title">Weekly summary</string>
+    <string name="weekly_body">One quiet notification on Sunday evening</string>
+    <string name="channel">Summary and updates</string>
+    <string name="summary_title">%1$d%% less light this week</string>
+    <string name="summary_body">%1$s was the hardest on your screen.</string>
+
+    <string name="updates_title">Look for updates every day</string>
+    <string name="updates_body">Asks GitHub for the newest version. This is the only thing that uses the internet.</string>
+    <string name="updates_check">Look for updates now</string>
+    <string name="updates_checking">Looking…</string>
+    <string name="updates_none">You have the newest version</string>
+    <string name="updates_found">New version found, see above</string>
+    <string name="updates_offline">Could not reach GitHub. Try again</string>
+    <string name="update_ready">Version %1$s is ready</string>
+    <string name="update_tap">Open Burn Guard to update</string>
+    <string name="update_now">Update</string>
+    <string name="update_loading">Downloading, %1$d%%</string>
+    <string name="update_failed">The update did not work. Your current version is still fine, try again later.</string>
+    <string name="update_blocked">Your phone blocked the update. Play Protect or Auto Blocker may be the reason.</string>
+
+    <string name="guide1_title">Screens remember</string>
+    <string name="guide1_body">On OLED phones, bright things that never move wear out their pixels. After months they leave a mark that stays. This is burn-in.</string>
+    <string name="guide2_title">Let pixels rest</string>
+    <string name="guide2_body">Burn Guard softly dims the bars, rests a few pixels at a time and darkens bright things that stay still.</string>
+    <string name="guide3_title">You decide</string>
+    <string name="guide3_body">Choose Off, Light or Strong for every app, and turn each kind of protection on or off.</string>
+    <string name="guide_ready_title">You’re ready</string>
+    <string name="guide_ready_body">Burn Guard is on. Your screen is already resting.</string>
+    <string name="guide_again">Show the guide again</string>
+    <string name="next">Next</string>
+    <string name="skip">Skip</string>
+    <string name="start">Start</string>
+    <string name="later">Do this later</string>
+
+    <string name="about">About Burn Guard</string>
+    <string name="version">Version %1$s</string>
+    <string name="author">Created by Ali Mammadli</string>
+    <string name="about_why">I created Burn Guard to solve a global problem. Millions of phones have OLED screens, and the parts that never move slowly leave marks on them for good. I wanted something simple that protects the screen while you just use your phone.</string>
+    <string name="solves_title">What it solves</string>
+    <string name="solves_1">The status and navigation bars stay in one place all day, so they usually wear out first.</string>
+    <string name="solves_2">Buttons and logos in video and social apps stay bright and never move.</string>
+    <string name="solves_3">Every app is different, so each one can have its own protection.</string>
+    <string name="solves_4">You can’t feel how hard your screen works. Burn Guard shows how much light it saves.</string>
+    <string name="solves_5">Early marks are easy to miss. The test helps you find them.</string>
+    <string name="privacy_title">Your privacy</string>
+    <string name="privacy_body">Looks at the screen stay on your phone and are deleted right away. There is no account, no ads and no tracking. The internet is used only to get new versions from GitHub, and you can turn the daily check off.</string>
+    <string name="source">Source code on GitHub</string>
 </resources>

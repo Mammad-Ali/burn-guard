@@ -41,7 +41,8 @@ import kotlin.math.roundToInt
 
 @Composable
 fun GuardTab(prefs: Prefs, bottom: Modifier) {
-    var on by remember { mutableStateOf(prefs.on) }
+    // the widget can change it too
+    var on by remember(GuardState.covered) { mutableStateOf(prefs.on) }
     var rules by remember { mutableStateOf(prefs.others) }
     val change = { new: Rules -> rules = new; prefs.others = new }
     val running = GuardState.running
@@ -70,6 +71,8 @@ fun GuardTab(prefs: Prefs, bottom: Modifier) {
             }
             if (running) GuardSwitch(on) { on = it; prefs.on = it }
         }
+
+        UpdateCard()
 
         PhoneHero(
             bars, still, if (active && rules.mask) rules.level.mask else Mask.None,
@@ -178,7 +181,7 @@ private fun LightCard() {
 }
 
 @Composable
-private fun SetupCard() = GlassCard(Modifier.fillMaxWidth()) {
+fun SetupCard() = GlassCard(Modifier.fillMaxWidth()) {
     val context = LocalContext.current
     Title(stringResource(R.string.setup_title))
     Body(stringResource(R.string.setup_body))
