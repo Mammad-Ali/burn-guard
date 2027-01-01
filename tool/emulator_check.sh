@@ -1,71 +1,85 @@
 #!/bin/bash
-# installs the apk on an emulator, walks through the app and measures the bars
+# boots an emulator, installs the apk and checks one part of the app
+# usage: emulator_check.sh bars|test|layouts
 set -u
+PART=$1
 ID=com.mammadali.burnguard
 mkdir -p shots
 
 "$ANDROID_HOME/emulator/emulator" -avd check -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > shots/emulator.log 2>&1 &
 ADB="$ANDROID_HOME/platform-tools/adb"
 "$ADB" wait-for-device
-until [ "$("$ADB" shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
-"$ADB" root; sleep 3; "$ADB" wait-for-device
-sh() { "$ADB" shell "$@"; }
-shot() { sleep "${2:-2}"; "$ADB" exec-out screencap -p > "shots/$1.png"; echo "shot $1"; }
-strips() { sh dumpsys window windows | grep -c 'Window{.*Burn Guard .* strip}:'; }
+until [ "$("$ADB" shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 1; done
+"$ADB" root; sleep 2; "$ADB" wait-for-device
 
-sh settings put global hidden_api_policy 1
-sh settings put system screen_off_timeout 1800000
-sh cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton
-sh locksettings set-disabled true
-sh input keyevent 82
+failed=0
+on() { "$ADB" shell "$@"; }
+shot() { "$ADB" exec-out screencap -p > "shots/$1.png"; echo "shot $1"; }
+strips() { on dumpsys window windows | grep -c 'Window{.*Burn Guard .* strip}:'; }
+navbar() { on cmd overlay enable-exclusive --category "com.android.internal.systemui.navbar.$1"; }
+
+# waits up to 10 s for the number of strips we want
+expect() {
+    for _ in $(seq 20); do
+        n=$(strips)
+        [ "$n" = "$2" ] && { echo "ok: $1, $n strips"; return; }
+        sleep 0.5
+    done
+    echo "FAIL: $1, wanted $2 strips, got $n"
+    failed=1
+}
+
+on settings put system screen_off_timeout 1800000
+on locksettings set-disabled true
+on input keyevent 82
+navbar threebutton
 "$ADB" install -r BurnGuard.apk
 
-sh am start -W -n $ID/.MainActivity
-shot 01-setup 6
-sh am start -a android.settings.SETTINGS
-shot 02-settings-plain 5
+guard_on() {
+    on settings put secure enabled_accessibility_services $ID/$ID.GuardService
+    on settings put secure accessibility_enabled 1
+}
 
-sh settings put secure enabled_accessibility_services $ID/$ID.GuardService
-sh settings put secure accessibility_enabled 1
-shot 03-settings-dimmed 4
-echo "three buttons: $(strips) strips"
+case $PART in
+bars)
+    on am start -W -n $ID/.MainActivity; sleep 3; shot 01-setup
+    on am start -W -a android.settings.SETTINGS; sleep 3; shot 02-plain
+    guard_on
+    expect "three buttons" 2; sleep 1; shot 03-dimmed
+    on input tap 540 2350; sleep 0.8; shot 04-nav-awake
+    on cmd statusbar expand-notifications
+    expect "shade open" 0; shot 05-shade-open
+    on cmd statusbar collapse
+    expect "shade closed" 2
+    ;;
+test)
+    guard_on
+    on am start -W -n $ID/.MainActivity
+    expect "home screen" 2; sleep 2; shot 01-home
+    on input swipe 540 1900 540 500 300; sleep 1; shot 02-home-scrolled
+    on am start -W -n $ID/.TestActivity
+    expect "colour test" 0; shot 03-grey
+    for c in red green blue white; do on input tap 540 1200; sleep 1; shot "04-$c"; done
+    on input tap 540 1200; sleep 1
+    on dumpsys activity activities | grep -m1 topResumedActivity
+    expect "back on the home screen" 2
+    ;;
+layouts)
+    guard_on
+    navbar gestural
+    on am start -W -a android.settings.SETTINGS
+    expect "gestures" 2; sleep 1; shot 01-gestures
+    navbar threebutton
+    on settings put system accelerometer_rotation 0
+    on settings put system user_rotation 1
+    sleep 3
+    expect "landscape" 2; sleep 1; shot 02-landscape
+    ;;
+esac
 
-sh input tap 540 2350
-shot 04-nav-awake 0.8
-sh am start -n $ID/.MainActivity
-shot 05-home-on 5
-sh input swipe 540 1900 540 500 400
-shot 06-home-scrolled 2
-
-sh cmd statusbar expand-notifications
-shot 07-shade-open 2
-echo "shade open: $(strips) strips"
-sh cmd statusbar collapse
-shot 08-shade-closed 3
-echo "shade closed: $(strips) strips"
-
-sh am start -n $ID/.TestActivity
-shot 09-test-grey 2
-echo "colour test: $(strips) strips"
-for c in red green blue white; do sh input tap 540 1200; shot "10-test-$c" 1.5; done
-sh input tap 540 1200
-sleep 2
-sh dumpsys activity activities | grep -m1 topResumedActivity
-
-sh cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural
-sh am start -a android.settings.SETTINGS
-shot 11-gestures 6
-echo "gestures: $(strips) strips"
-
-sh cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton
-sh settings put system accelerometer_rotation 0
-sh settings put system user_rotation 1
-shot 12-landscape 6
-echo "landscape: $(strips) strips"
-sh dumpsys window windows | grep -A14 'Burn Guard .* strip}:' | grep -E 'Window #|mAttrs|Frames|frame=' > shots/strips.txt
-
+on dumpsys window windows | grep -A25 'Burn Guard .* strip}:' | grep -E 'Window #|mAttrs|rame' > shots/strips.txt
 "$ADB" logcat -d -b crash > shots/crash.txt
 "$ADB" logcat -d | grep -iE "burnguard|AndroidRuntime" > shots/log.txt
 "$ADB" emu kill
-if grep -q "$ID" shots/crash.txt; then cat shots/crash.txt; exit 1; fi
-echo "no crashes"
+if grep -q "$ID" shots/crash.txt; then cat shots/crash.txt; failed=1; fi
+exit $failed
