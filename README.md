@@ -1,6 +1,8 @@
 # Burn Guard
 
-An Android app that slows down OLED burn-in.
+I created this app to solve a global problem: screen burn-in on OLED phones.
+
+Millions of Android phones have OLED screens, and the parts that never move, like the status and navigation bars, slowly leave permanent marks on them. Burn Guard slows that down.
 
 What it does now:
 
