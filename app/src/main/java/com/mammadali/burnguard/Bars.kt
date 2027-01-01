@@ -39,5 +39,12 @@ fun findBars(screen: Area, windows: List<SystemWindow>, statusHeight: Int, navHe
         Area(screen.left, screen.bottom - navHeight, screen.right, screen.bottom)
     } else null
 
-    return Bars(status, navWindow ?: handle)
+    // in landscape both reach the same corner, don't dim it twice
+    val trimmed = when {
+        status == null || navWindow == null || !tall(navWindow) -> status
+        navWindow.left <= screen.left -> status.copy(left = navWindow.right)
+        else -> status.copy(right = navWindow.left)
+    }
+
+    return Bars(trimmed, navWindow ?: handle)
 }

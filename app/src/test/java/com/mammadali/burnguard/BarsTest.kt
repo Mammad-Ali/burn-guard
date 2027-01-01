@@ -38,7 +38,18 @@ class BarsTest {
     fun `finds the buttons on the side in landscape`() {
         val status = SystemWindow(Area(0, 0, 2340, 70), false)
         val side = SystemWindow(Area(2205, 0, 2340, 1080), false)
-        assertEquals(side.area, findBars(landscape, listOf(status, side), 70, 0).nav)
+        val bars = findBars(landscape, listOf(status, side), 70, 0)
+        assertEquals(side.area, bars.nav)
+        assertEquals(Area(0, 0, 2205, 70), bars.status)
+    }
+
+    @Test
+    fun `covers do not overlap when the buttons are on the left`() {
+        val status = SystemWindow(Area(0, 0, 2340, 70), false)
+        val side = SystemWindow(Area(0, 0, 135, 1080), false)
+        val bars = findBars(landscape, listOf(status, side), 70, 0)
+        assertEquals(side.area, bars.nav)
+        assertEquals(Area(135, 0, 2340, 70), bars.status)
     }
 
     @Test

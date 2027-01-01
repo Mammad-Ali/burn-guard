@@ -40,6 +40,7 @@ expect() {
 
 on settings put system screen_off_timeout 1800000
 on settings put global hide_error_dialogs 1
+on settings put secure immersive_mode_confirmations confirmed
 on locksettings set-disabled true
 on input keyevent 82
 navbar threebutton
