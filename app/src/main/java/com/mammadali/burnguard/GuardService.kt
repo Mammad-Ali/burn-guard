@@ -122,7 +122,9 @@ class GuardService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (!awake) return
         if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "${AccessibilityEvent.eventTypeToString(event.eventType)} ${event.packageName}")
-        if (event.eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED) touched()
+        // our own covers send window events too
+        val ours = event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && event.packageName == packageName
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED && !ours) touched()
         when (event.eventType) {
             AccessibilityEvent.TYPE_VIEW_CLICKED -> {
                 // back, home or recents. the launcher draws them on some phones, so match the window
@@ -314,9 +316,10 @@ class GuardService : AccessibilityService() {
         val cols = (screen.width / cell).roundToInt()
         val rows = (screen.height / cell).roundToInt()
         val after = prefs.stillAfter
-        val stuck = points.stillCells(cols, rows, now, after, outlived = 3)
+        val bright = points.stillCells(cols, rows, now, after, outlived = 3)
+        val steady = points.stillCells(cols, rows, now, after, outlived = 3, onlyBright = false)
         val page = if (now - touchedAt >= after) points.stillCells(cols, rows, now, after) else null
-        val picked = pickStill(stuck, page, cols, rows)
+        val picked = pickStill(bright, steady, page, cols, rows)
         pageRests = picked.any { it == PAGE_DIM }
         val dims = FloatArray(picked.size) { i ->
             val x = (i % cols + 0.5f) * cell
