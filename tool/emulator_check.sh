@@ -64,42 +64,94 @@ guard_on() {
     failed=1
 }
 
+# settings of the app, written before it starts for the first time
+rules() {
+    dir=/data/data/$ID/shared_prefs
+    on mkdir -p $dir
+    { echo "<map><boolean name=\"ready\" value=\"true\" />"; cat; echo "</map>"; } > guard.xml
+    "$ADB" push guard.xml $dir/guard.xml > /dev/null
+    on "chown -R \$(stat -c %u:%g /data/data/$ID) $dir && restorecon -R $dir"
+}
+veils() { on dumpsys window windows | grep -c 'Window{.*Burn Guard veil}:'; }
+veil() {
+    for _ in $(seq 20); do
+        n=$(veils)
+        [ "$n" = "$2" ] && { echo "ok: $1, $n veil"; return; }
+        sleep 0.5
+    done
+    echo "FAIL: $1, wanted $2 veil, got $n"
+    failed=1
+}
+tab() { on input tap "$1" 2160; sleep 2; }
+
 case $PART in
 bars)
-    on am start -W -n $ID/.MainActivity; sleep 3; shot 01-setup
-    on am start -W -a android.settings.SETTINGS; sleep 3; shot 02-plain
+    on am start -W -a android.settings.SETTINGS; sleep 3; shot 01-plain
     guard_on
-    expect "three buttons" 2; sleep 1; shot 03-dimmed
+    expect "three buttons" 2; veil "pixel mask" 1; sleep 1; shot 02-light
     on input tap 540 2350
-    for i in 1 2 3 4; do sleep 0.4; shot "04-nav-awake-$i"; done
-    sleep 5; shot 04-nav-asleep
+    for i in 1 2 3; do sleep 0.4; shot "03-nav-awake-$i"; done
+    sleep 5; shot 03-nav-asleep
     on cmd statusbar expand-notifications
-    expect "shade open" 0; shot 05-shade-open
+    expect "shade open" 0; shot 04-shade-open
     on cmd statusbar collapse
     expect "shade closed" 2
     ;;
-test)
-    guard_on
-    on am start -W -n $ID/.MainActivity
-    expect "home screen" 2; sleep 2; shot 01-home
-    on input swipe 540 1900 540 500 300; sleep 1; shot 02-home-scrolled
-    on am start -W -n $ID/.TestActivity
-    expect "colour test" 0; shot 03-grey
-    for c in red green blue white; do on input tap 540 1200; sleep 1; shot "04-$c"; done
-    on input tap 540 1200; sleep 1
-    on dumpsys activity activities | grep -m1 topResumedActivity
-    expect "back on the home screen" 2
-    ;;
 layouts)
+    echo '<string name="others">Strong,true,true,true,true</string>' | rules
     guard_on
     navbar gestural
     on am start -W -a android.settings.SETTINGS
-    expect "gestures" 2; sleep 1; shot 01-gestures
+    expect "gestures" 2; sleep 1; shot 01-gestures-strong
     navbar threebutton
     on settings put system accelerometer_rotation 0
     on settings put system user_rotation 1
     sleep 3
-    expect "landscape" 2; sleep 1; shot 02-landscape
+    expect "landscape" 2; sleep 1; shot 02-landscape-strong
+    ;;
+test)
+    on am start -W -n $ID/.MainActivity; sleep 4; shot 01-setup
+    guard_on
+    expect "home screen" 2; sleep 2; shot 02-guard
+    on input swipe 300 800 760 800 1600 & sleep 1.2; shot 03-turning; wait $!
+    on input swipe 300 800 1000 800 250; sleep 0.3; shot 04-spinning
+    sleep 2; on input swipe 540 1800 540 500 300; sleep 1.5; shot 05-guard-scrolled
+    tab 870; shot 06-test
+    on am start -W -n $ID/.TestActivity
+    expect "colour test" 0; veil "colour test" 0; shot 07-grey
+    for c in red green blue white; do on input tap 540 1200; sleep 1; shot "08-$c"; done
+    on input tap 540 1200; sleep 1
+    expect "back in the app" 2
+    sleep 25; tab 200; sleep 1; shot 09-light-saved
+    ;;
+apps)
+    { echo '<string name="app:com.android.settings">Off,true,true,true,true</string>'
+      echo '<string name="app:com.android.messaging">Strong,true,false,true,false</string>'; } | rules
+    guard_on
+    on am start -W -a android.settings.SETTINGS
+    expect "app set to off" 0; veil "app set to off" 0; shot 01-off
+    on input keyevent HOME
+    expect "other app" 2; veil "other app" 1
+    on am start -W -n $ID/.MainActivity; sleep 4
+    tab 540; sleep 2; shot 02-apps
+    on input tap 540 1000; sleep 2; shot 03-app
+    on input tap 880 520; sleep 1.5; shot 04-app-strong
+    on input swipe 540 1800 540 500 300; sleep 1.5; shot 05-app-scrolled
+    on input keyevent BACK; sleep 2; shot 06-apps-after
+    on cat /data/data/$ID/shared_prefs/guard.xml
+    ;;
+still)
+    { echo '<string name="others">Strong,true,false,true,true</string>'
+      echo '<long name="still_after" value="12000" />'; } | rules
+    guard_on
+    on am start -W -a android.settings.SETTINGS
+    expect "bars" 2; shot 01-before; veil "nothing still yet" 0
+    sleep 22; veil "bright page found" 1; shot 02-dimmed
+    sleep 7; shot 03-dimmed-later
+    on input swipe 540 1700 540 900 250; sleep 0.9; shot 04-scrolled
+    sleep 1.5; shot 05-scrolled-later
+    # the same with the pixel mask on
+    sleep 20; shot 06-dimmed-again
     ;;
 esac
 

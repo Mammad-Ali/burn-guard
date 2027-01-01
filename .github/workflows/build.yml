@@ -69,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [bars, test, layouts]
+        part: [bars, layouts, test, apps, still]
     env:
       ANDROID_AVD_HOME: ${{ github.workspace }}/avd
     steps:

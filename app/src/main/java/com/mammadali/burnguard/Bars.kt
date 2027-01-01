@@ -7,7 +7,7 @@ data class Area(val left: Int, val top: Int, val right: Int, val bottom: Int) {
 
 data class SystemWindow(val area: Area, val focused: Boolean)
 
-data class Bars(val status: Area? = null, val nav: Area? = null)
+data class Bars(val status: Area? = null, val nav: Area? = null, val shadeOpen: Boolean = false)
 
 // works out where the bars are from the system windows on screen.
 // a hidden bar (full-screen video, games) has no window, so it gets no cover
@@ -15,7 +15,7 @@ fun findBars(screen: Area, windows: List<SystemWindow>, statusHeight: Int, navHe
     val shadeOpen = windows.any {
         it.focused && it.area.width > screen.width / 2 && it.area.height > screen.height / 2
     }
-    if (shadeOpen) return Bars()
+    if (shadeOpen) return Bars(shadeOpen = true)
 
     val thin = minOf(screen.width, screen.height) / 4
     val areas = windows.map { it.area }

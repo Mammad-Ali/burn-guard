@@ -34,7 +34,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.delay
 
 // grey first, marks are easiest to see on it
-private val colors = listOf(
+val testColors = listOf(
     Color(0xFF808080),
     Color.Red,
     Color.Green,
@@ -56,6 +56,16 @@ class TestActivity : ComponentActivity() {
         }
         setContent { ColorTest(onDone = ::finish) }
     }
+
+    override fun onResume() {
+        super.onResume()
+        GuardState.testing = true
+    }
+
+    override fun onPause() {
+        GuardState.testing = false
+        super.onPause()
+    }
 }
 
 @Composable
@@ -71,10 +81,10 @@ private fun ColorTest(onDone: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors[index])
+            .background(testColors[index])
             .clickable(remember { MutableInteractionSource() }, indication = null) {
                 hint = false
-                if (index == colors.lastIndex) onDone() else index++
+                if (index == testColors.lastIndex) onDone() else index++
             },
         contentAlignment = Alignment.Center,
     ) {

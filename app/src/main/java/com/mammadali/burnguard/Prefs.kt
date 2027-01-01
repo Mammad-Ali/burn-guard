@@ -3,18 +3,40 @@ package com.mammadali.burnguard
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
-import kotlin.math.pow
 
 class Prefs(context: Context) {
     private val store = context.getSharedPreferences("guard", Context.MODE_PRIVATE)
 
-    var dimBars: Boolean
-        get() = store.getBoolean("dim_bars", true)
-        set(value) = store.edit { putBoolean("dim_bars", value) }
+    init {
+        // the apps people leave open longest start with stronger rules
+        if (!store.contains("ready")) store.edit {
+            putBoolean("ready", true)
+            START_STRONG.forEach { putString(APP + it, Rules(Level.Strong).encode()) }
+        }
+    }
 
-    var strength: Float
-        get() = store.getFloat("strength", 0.5f)
-        set(value) = store.edit { putFloat("strength", value) }
+    var on: Boolean
+        get() = store.getBoolean("on", true)
+        set(value) = store.edit { putBoolean("on", value) }
+
+    // for every app without rules of its own
+    var others: Rules
+        get() = Rules.decode(store.getString("others", null)) ?: Rules()
+        set(value) = store.edit { putString("others", value.encode()) }
+
+    val custom: Map<String, Rules>
+        get() = store.all.keys.filter { it.startsWith(APP) }
+            .mapNotNull { key -> Rules.decode(store.getString(key, null))?.let { key.removePrefix(APP) to it } }
+            .toMap()
+
+    fun rulesFor(app: String?) = app?.let { Rules.decode(store.getString(APP + it, null)) } ?: others
+
+    fun setRules(app: String, rules: Rules?) = store.edit {
+        if (rules == null) remove(APP + app) else putString(APP + app, rules.encode())
+    }
+
+    // how long something bright has to stay before it is dimmed
+    val stillAfter get() = store.getLong("still_after", 120_000)
 
     // android keeps only a weak reference, so the caller has to hold the listener
     fun listen(listener: SharedPreferences.OnSharedPreferenceChangeListener) =
@@ -22,7 +44,14 @@ class Prefs(context: Context) {
 
     fun stopListening(listener: SharedPreferences.OnSharedPreferenceChangeListener) =
         store.unregisterOnSharedPreferenceChangeListener(listener)
-}
 
-// pixel values are not linear: half the value is only about a fifth of the light
-fun lightSaved(dim: Float) = 1f - (1f - dim).pow(2.2f)
+    private companion object {
+        const val APP = "app:"
+        val START_STRONG = listOf(
+            "com.google.android.youtube",
+            "com.zhiliaoapp.musically",
+            "com.ss.android.ugc.trill",
+            "com.instagram.android",
+        )
+    }
+}

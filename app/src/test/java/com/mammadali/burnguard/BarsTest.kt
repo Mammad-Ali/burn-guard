@@ -31,7 +31,7 @@ class BarsTest {
     @Test
     fun `covers nothing while the shade is open`() {
         val shade = SystemWindow(portrait, true)
-        assertEquals(Bars(), findBars(portrait, listOf(shade, statusBar, buttons), 90, 135))
+        assertEquals(Bars(shadeOpen = true), findBars(portrait, listOf(shade, statusBar, buttons), 90, 135))
     }
 
     @Test
