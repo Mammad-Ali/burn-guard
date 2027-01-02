@@ -6,6 +6,10 @@ class Watcher(private val places: Places) {
     var still = DimMap(1, 1)
         private set
 
+    // icons in their own shape, as fine as the small pictures
+    var icons: DimMap? = null
+        private set
+
     // where the smart mask works. nothing until we know what moves
     var where = DimMap(1, 1)
         private set
@@ -43,6 +47,7 @@ class Watcher(private val places: Places) {
         looks = 0
         pageRests = false
         still = DimMap(still.cols, still.rows)
+        icons = null
         where = DimMap(where.cols, where.rows)
     }
 
@@ -84,16 +89,24 @@ class Watcher(private val places: Places) {
             page, cols, rows, glow,
         )
         pageRests = pick.pageRests
-        if (!pageRests) pick.dims.forEachIndexed { i, dim -> if (dim > 0f) found += i }
+        pick.icons.forEachIndexed { i, dim -> if (dim > 0f) found += i }
 
         // icons we know from earlier visits don't have to wait that long
         val soon = points.stillCells(cols, rows, now, minOf(15_000L, after), outlived = 1)
+        val early = FloatArray(soon.size)
         for (cell in known.cells) {
-            if (cell < soon.size && soon[cell] >= 0.05f && pick.dims[cell] == 0f) {
-                pick.dims[cell] = dimFor(glow[cell].toDouble())
+            if (cell < soon.size && soon[cell] >= 0.05f && pick.all[cell] == 0f) {
+                early[cell] = dimFor(glow[cell].toDouble())
                 found += cell
             }
         }
         still = DimMap(cols, rows, pick.dims)
+
+        val shape = points.shapeOf(pick.icons, cols, rows, now, after, outlived = 3)
+        if (early.any { it > 0f }) {
+            val more = points.shapeOf(early, cols, rows, now, minOf(15_000L, after), outlived = 1)
+            for (i in shape.indices) shape[i] = maxOf(shape[i], more[i])
+        }
+        icons = if (shape.any { it > 0f }) DimMap(width, height, shape) else null
     }
 }

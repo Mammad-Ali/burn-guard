@@ -1,8 +1,5 @@
 package com.mammadali.burnguard
 
-import kotlin.math.max
-import kotlin.math.min
-
 // finds what keeps moving, like a video. one scroll is not enough
 class Motion {
     private val past = ArrayDeque<BooleanArray>()
@@ -25,8 +22,8 @@ class Motion {
     }
 }
 
-// 1 where the mask works. a moving part is cut out as a clean rectangle with a little room
-// around it, a video with a quiet corner should not get a piece of mask in it
+// 1 where the mask works. a moving part is cut out as a clean rectangle, a video with a
+// quiet corner should not get a piece of mask in it
 fun maskAround(moving: BooleanArray, cols: Int, rows: Int): DimMap {
     val map = DimMap(cols, rows, FloatArray(cols * rows) { 1f })
     // parts of one video can look apart, so join what is one cell away
@@ -39,10 +36,11 @@ fun maskAround(moving: BooleanArray, cols: Int, rows: Int): DimMap {
     }
     for (group in groups(near, cols, rows)) {
         // a blinking cursor or a small timer is not worth a hole
-        if (group.count { moving[it] } < 4) continue
-        val left = max(0, group.minOf { it % cols })
-        val right = min(cols - 1, group.maxOf { it % cols })
-        for (y in group.minOf { it / cols }..group.maxOf { it / cols }) map.cells.fill(0f, y * cols + left, y * cols + right + 1)
+        val parts = group.filter { moving[it] }
+        if (parts.size < 4) continue
+        val left = parts.minOf { it % cols }
+        val right = parts.maxOf { it % cols }
+        for (y in parts.minOf { it / cols }..parts.maxOf { it / cols }) map.cells.fill(0f, y * cols + left, y * cols + right + 1)
     }
     return map
 }

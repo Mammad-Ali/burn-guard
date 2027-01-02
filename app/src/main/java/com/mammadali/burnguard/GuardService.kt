@@ -73,6 +73,8 @@ class GuardService : AccessibilityService() {
     private lateinit var editor: ZoneEditor
     private var still = DimMap(1, 1)
     private var where: DimMap? = null
+    private var icons: DimMap? = null
+    private var iconsFrom: Pair<DimMap?, Float>? = null
     private var needsLooks = false
     private var overStill = false
     private var looking = false
@@ -144,7 +146,7 @@ class GuardService : AccessibilityService() {
                 if (pressed.isSystem() && pressed.area() == GuardState.covered.nav) wakeNav()
             }
             // what was still has probably moved, look again soon
-            AccessibilityEvent.TYPE_VIEW_SCROLLED -> if (!watcher.still.isEmpty) lookIn(250)
+            AccessibilityEvent.TYPE_VIEW_SCROLLED -> if (!watcher.still.isEmpty || watcher.icons != null) lookIn(250)
             else -> refresh()
         }
     }
@@ -233,7 +235,7 @@ class GuardService : AccessibilityService() {
     private val rows get() = (screen.height / cell).roundToInt()
     private val wide get() = screen.width > screen.height
 
-    private fun nothingToShow() = still.isEmpty && (mask == Mask.None || where?.isEmpty == true)
+    private fun nothingToShow() = still.isEmpty && icons == null && (mask == Mask.None || where?.isEmpty == true)
 
     // puts together what was found and what was chosen
     private fun showVeil() {
@@ -251,6 +253,18 @@ class GuardService : AccessibilityService() {
         }
         if (!dims.same(still)) still = dims
 
+        val shape = watcher.icons.takeIf { found != null }
+        if (iconsFrom != shape to rules.dim) {
+            iconsFrom = shape to rules.dim
+            icons = shape?.times(rules.dim)?.also { map ->
+                for (i in map.cells.indices) {
+                    val x = (i % map.cols + 0.5f) * screen.width / map.cols
+                    val y = (i / map.cols + 0.5f) * screen.height / map.rows
+                    if (covered.any { x >= it.left && x < it.right && y >= it.top && y < it.bottom }) map.cells[i] = 0f
+                }
+            }
+        }
+
         val newWhere = when (rules.maskMode) {
             MaskMode.Everywhere -> null
             MaskMode.Area -> coverOf(rules.maskZones, cols, rows, wide)
@@ -259,11 +273,11 @@ class GuardService : AccessibilityService() {
         val old = where
         if (newWhere == null || old == null || !newWhere.same(old)) where = newWhere
 
-        val covers = listOf(mask, step, where, still)
+        val covers = listOf(mask, step, where, still, icons)
         if (covers != drawn) coversChanged = true
         drawn = covers
         if (nothingToShow() && veil.still?.isEmpty != false) veil.hide()
-        else veil.show(screen, mask, step, where, still)
+        else veil.show(screen, mask, step, where, still, icons)
     }
 
     private fun edgeOf(nav: Area) = when {
@@ -330,11 +344,12 @@ class GuardService : AccessibilityService() {
         val lookedMask = mask
         val lookedWhere = if (where == null) null else veil.where ?: DimMap(1, 1)
         val lookedStill = veil.still
+        val lookedIcons = veil.icons
         val fading = veil.moving
         takeScreenshot(Display.DEFAULT_DISPLAY, worker, object : TakeScreenshotCallback {
             override fun onSuccess(screenshot: ScreenshotResult) {
                 val picture = readPicture(screenshot)
-                val luma = picture?.without(lookedMask, lookedWhere, lookedStill)
+                val luma = picture?.without(lookedMask, lookedWhere, lookedStill, lookedIcons)
                 handler.post {
                     looking = false
                     val name = app
@@ -400,7 +415,7 @@ class GuardService : AccessibilityService() {
         if (GuardState.covered.shadeOpen || GuardState.testing || screen.width == 0) return
         val covered = listOfNotNull(GuardState.covered.status, GuardState.covered.nav)
         val maskShare = mask.share * (where?.cells?.average()?.toFloat() ?: 1f)
-        stats.add(name, seconds, savedShare(screen, covered, barDim, maskShare, still))
+        stats.add(name, seconds, savedShare(screen, covered, barDim, maskShare, still, icons))
     }
 
     private fun saveStats() {

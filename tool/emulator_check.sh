@@ -1,6 +1,6 @@
 #!/bin/bash
 # boots an emulator, installs the apk and checks one part of the app
-# usage: emulator_check.sh bars|layouts|test|apps|still|guide|more|extras|mask|icons|settings|savers|always|update
+# usage: emulator_check.sh bars|layouts|test|apps|still|guide|more|extras|mask|icons|settings|gallery|editor|savers|always|update
 set -u
 PART=$1
 ID=com.mammadali.burnguard
@@ -220,13 +220,30 @@ settings)
     tab 420; on input tap 540 620; sleep 2; shot 02-others
     on input swipe 540 1700 540 700 500; sleep 2; shot 03-others-down
     on input swipe 540 1700 540 700 500; sleep 2; shot 04-others-end
-    tab 910; shot 05-more
-    on input tap 540 465; sleep 4; shot 06-wallpapers
-    on input swipe 540 1700 540 500 500; sleep 3; shot 07-wallpapers-down
-    on input keyevent BACK; sleep 1.5; on input tap 540 706; sleep 4; shot 08-savers
-    on input swipe 540 1700 540 500 500; sleep 3; shot 09-savers-down
-    on input keyevent BACK; sleep 1.5; on input tap 540 947; sleep 4; shot 10-always
-    on input swipe 540 1700 540 500 500; sleep 3; shot 11-always-down
+    ;;
+gallery)
+    settle < /dev/null
+    on am start -W -n $ID/.MainActivity; sleep 4
+    tab 910; shot 01-more
+    on input tap 540 465; sleep 3; shot 02-wallpapers
+    on input swipe 540 1700 540 500 500; sleep 2; shot 03-wallpapers-down
+    on input keyevent BACK; sleep 1.5; on input tap 540 706; sleep 3; shot 04-savers
+    on input swipe 540 1700 540 500 500; sleep 2; shot 05-savers-down
+    on input keyevent BACK; sleep 1.5; on input tap 540 947; sleep 3; shot 06-always
+    on input swipe 540 1700 540 500 500; sleep 2; shot 07-always-down
+    ;;
+editor)
+    settle < /dev/null
+    guard_on
+    on am start -W -n $ID/.MainActivity; sleep 4
+    on input swipe 540 1800 540 300 400; sleep 2
+    tab 420; on input tap 540 620; sleep 2
+    on input tap 537 1077; sleep 1.5; shot 01-my-areas
+    on input tap 540 1330; sleep 3; shot 02-start
+    on input tap 430 1200; sleep 2; shot 03-editor
+    on input swipe 810 1056 950 1300 600; sleep 1; shot 04-bigger
+    on input tap 330 2140; sleep 1.5; shot 05-second
+    on input swipe 540 1100 540 1900 700; sleep 1; shot 06-moved-down
     ;;
 savers)
     for s in Wander Hands Digits Planets Dots; do

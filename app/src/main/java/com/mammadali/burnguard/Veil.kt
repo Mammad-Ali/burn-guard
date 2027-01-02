@@ -23,9 +23,10 @@ class Veil(private val context: Context, private val wm: WindowManager) {
     val moving get() = view?.moving == true
     val still get() = view?.still?.shown
     val where get() = view?.where?.shown
+    val icons get() = view?.icons?.shown.orEmpty()
 
     // where is null when the mask works everywhere
-    fun show(screen: Area, mask: Mask, step: Int, where: DimMap?, still: DimMap) {
+    fun show(screen: Area, mask: Mask, step: Int, where: DimMap?, still: DimMap, icons: DimMap?) {
         if (screen != area) hide()
         val current = view ?: VeilView(context).also {
             wm.addView(it, overlay(screen, "Burn Guard veil"))
@@ -35,12 +36,14 @@ class Veil(private val context: Context, private val wm: WindowManager) {
         current.setMask(mask, step, where == null)
         if (where != null) current.where.fadeTo(where)
         current.still.fadeTo(still)
+        current.icons.fadeTo(icons)
     }
 
     fun hide() {
         val current = view ?: return
         current.still.stop()
         current.where.stop()
+        current.icons.stop()
         wm.removeViewImmediate(current)
         view = null
         area = null
@@ -98,6 +101,56 @@ private class FadingMap(private val onChange: () -> Unit) {
     }
 }
 
+// the icons have thousands of points, so their pictures are only crossfaded
+private class IconLayer(private val onChange: () -> Unit) {
+    private class Layer(val map: DimMap?) {
+        val picture = map?.let { m ->
+            Bitmap.createBitmap(
+                IntArray(m.cells.size) { Color.argb((m.cells[it] * 255).roundToInt(), 0, 0, 0) },
+                m.cols, m.rows, Bitmap.Config.ARGB_8888,
+            )
+        }
+    }
+
+    private var old = Layer(null)
+    private var new = Layer(null)
+    private var t = 1f
+    private var fade: ValueAnimator? = null
+    private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+    val moving get() = fade?.isRunning == true
+    val shown get() = listOfNotNull(old.map?.let { it to 1f - t }, new.map?.let { it to t }).filter { it.second > 0f }
+
+    fun fadeTo(map: DimMap?) {
+        if (map === new.map || (map != null && new.map?.same(map) == true)) return
+        fade?.cancel()
+        // something that moved away should not leave a shadow behind
+        val before = new.map
+        val gone = before != null && (map == null || before.cells.size != map.cells.size || before.cells.indices.any { before.cells[it] > map.cells[it] })
+        old = new
+        new = Layer(map)
+        fade = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = if (gone) 350 else 3000
+            addUpdateListener {
+                t = it.animatedValue as Float
+                onChange()
+            }
+            start()
+        }
+    }
+
+    fun stop() {
+        fade?.cancel()
+    }
+
+    fun draw(canvas: Canvas, whole: RectF) {
+        for ((picture, share) in listOf(old.picture to 1f - t, new.picture to t)) {
+            if (picture == null || share <= 0f) continue
+            paint.alpha = (share * 255).roundToInt()
+            canvas.drawBitmap(picture, null, whole, paint)
+        }
+    }
+}
+
 private class VeilView(context: Context) : View(context) {
     private var mask = Mask.None
     private var step = 0
@@ -109,7 +162,8 @@ private class VeilView(context: Context) : View(context) {
 
     val still = FadingMap { invalidate() }
     val where = FadingMap { invalidate() }
-    val moving get() = still.moving || where.moving
+    val icons = IconLayer { invalidate() }
+    val moving get() = still.moving || where.moving || icons.moving
 
     fun setMask(newMask: Mask, newStep: Int, newEverywhere: Boolean) {
         if (newMask == mask && newStep == step && newEverywhere == everywhere) return
@@ -126,6 +180,7 @@ private class VeilView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         whole.set(0f, 0f, width.toFloat(), height.toFloat())
         still.picture?.let { canvas.drawBitmap(it, null, whole, smooth) }
+        icons.draw(canvas, whole)
         if (mask == Mask.None) return
         if (everywhere) return canvas.drawRect(whole, maskPaint)
         // the pattern, cut to the places where it works, with soft edges

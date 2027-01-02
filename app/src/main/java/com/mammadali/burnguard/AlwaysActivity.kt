@@ -66,6 +66,7 @@ class AlwaysActivity : Activity(), SensorEventListener {
         }
     }
     private lateinit var prefs: Prefs
+    private var seen = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -108,14 +109,22 @@ class AlwaysActivity : Activity(), SensorEventListener {
         sensors.getDefaultSensor(Sensor.TYPE_PROXIMITY)?.let { sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) seen = true
+    }
+
     override fun onStop() {
         handler.removeCallbacksAndMessages(null)
         getSystemService(SensorManager::class.java).unregisterListener(this)
         GuardState.alwaysShowing = false
-        GuardState.alwaysEndedAt = SystemClock.elapsedRealtime()
         GuardState.closeAlways = null
         GuardState.testing = false
-        finish()
+        // started with a dark screen, it is stopped once before anybody sees it
+        if (seen) {
+            GuardState.alwaysEndedAt = SystemClock.elapsedRealtime()
+            finish()
+        }
         super.onStop()
     }
 

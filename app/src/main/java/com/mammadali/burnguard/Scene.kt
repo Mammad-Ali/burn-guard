@@ -1,11 +1,13 @@
 package com.mammadali.burnguard
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
+import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.os.BatteryManager
@@ -51,8 +53,9 @@ fun momentNow(context: Context, seconds: Float): Moment {
 // one picture that moves. it draws on pure black and fits any size, so the same code makes
 // the wallpaper, the screen saver, the always-on screen and the small previews
 abstract class Scene {
-    protected val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    protected val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     protected val path = Path()
+    private val spot = RectF()
     protected var dp = 1f
 
     fun show(canvas: Canvas, w: Float, h: Float, m: Moment) {
@@ -87,10 +90,31 @@ abstract class Scene {
         shader = RadialGradient(x, y, r.coerceAtLeast(0.1f), colors, null, Shader.TileMode.CLAMP)
     }
 
+    // a ready picture of a soft yellow light, much cheaper than a new gradient for every spot
+    protected fun glow(c: Canvas, x: Float, y: Float, r: Float, alpha: Float) {
+        spot.set(x - r, y - r, x + r, y + r)
+        c.drawBitmap(LIGHT_SPOT, null, spot, fill(Color.WHITE, alpha))
+    }
+
+    // for lines made of many pieces, round ends would overlap
+    protected fun piece(color: Int, width: Float, alpha: Float): Paint =
+        line(color, width, alpha).apply { strokeCap = Paint.Cap.BUTT }
+
     protected fun stars(c: Canvas, field: StarField, time: Float, w: Float, h: Float, alpha: Float) =
         field.each(time, w, h) { x, y, r, a -> c.drawCircle(x, y, r * dp, fill(Color.WHITE, a * alpha)) }
 
     protected fun wave(time: Float, slow: Float, shift: Float = 0f) = sin(time / slow + shift)
+}
+
+private val LIGHT_SPOT: Bitmap by lazy {
+    Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).also {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.shader = RadialGradient(
+            48f, 48f, 48f, intArrayOf(0xFFFFCF45.toInt(), 0x66FFC61A, 0x1AFFC61A, 0x00FFC61A), floatArrayOf(0f, 0.3f, 0.65f, 1f),
+            Shader.TileMode.CLAMP,
+        )
+        Canvas(it).drawCircle(48f, 48f, 48f, p)
+    }
 }
 
 fun blend(a: Int, b: Int, t: Float): Int {

@@ -117,7 +117,7 @@ class PlanetsScene : Scene() {
                 val next = OrbitPoint(a, ring * size, tilt)
                 val done = a <= end
                 c.drawLine(cx + last.x, cy + last.y, cx + next.x, cy + next.y,
-                    line(if (done) GOLD else GREY, if (done) 2.2f else 1f, if (done) 0.35f + 0.5f * i / 90 / share.coerceAtLeast(0.02f) else 0.3f))
+                    piece(if (done) GOLD else GREY, if (done) 2.2f else 1f, if (done) 0.35f + 0.5f * i / 90 / share.coerceAtLeast(0.02f) else 0.3f))
                 last = next
             }
             val p = OrbitPoint(end, ring * size, tilt)
@@ -153,7 +153,7 @@ class DotsScene : Scene() {
             val px = left + x * gap
             val py = top + y * gap
             if (on) {
-                c.drawCircle(px, py, gap * 0.85f, ball(px, py, gap * 0.85f, Color.argb(70, 200, 150, 20), Color.TRANSPARENT))
+                glow(c, px, py, gap * 1.1f, 0.3f)
                 c.drawCircle(px, py, gap * 0.34f, fill(blend(GOLD, 0xFFE9C766.toInt(), 0.5f + 0.5f * wave)))
             } else c.drawCircle(px, py, gap * 0.13f, fill(Color.WHITE, 0.14f + 0.12f * wave))
         }

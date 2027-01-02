@@ -49,7 +49,7 @@ class LogicTest {
         motion.add(FloatArray(200) { if (video(it)) 0.8f else 0f })
         assertTrue(motion.ready)
         val map = maskAround(motion.moving(), 10, 20)
-        for (i in 0 until 200) assertEquals("cell $i", if (i / 10 in 1..7) 0f else 1f, map.cells[i], 0f)
+        for (i in 0 until 200) assertEquals("cell $i", if (i / 10 in 2..6) 0f else 1f, map.cells[i], 0f)
     }
 
     @Test
@@ -79,6 +79,30 @@ class LogicTest {
     }
 
     @Test
+    fun `an icon is dimmed in its own shape`() {
+        val tracker = StillTracker(72, 160)
+        fun icon(i: Int) = i % 72 in 60..65 && i / 72 in 81..84
+        for (n in 0 until 15) tracker.add(
+            FloatArray(72 * 160) { if (icon(it)) 255f else if (n % 2 == 0) 60f else 190f }, n * 10_000L,
+        )
+        val wanted = FloatArray(18 * 40).also { it[20 * 18 + 15] = 0.8f }
+        val shape = tracker.shapeOf(wanted, 18, 40, 140_000, 120_000, 3)
+        for (i in shape.indices) {
+            val edge = i % 72 in 59..66 && i / 72 in 80..85
+            assertEquals("point $i", if (edge) 0.8f else 0f, shape[i], 0f)
+        }
+    }
+
+    @Test
+    fun `softening is what a stretched picture does`() {
+        val soft = DimMap(3, 1, floatArrayOf(0f, 0.8f, 0f)).softened()
+        assertEquals(0.1f, soft[0], 0.001f)
+        assertEquals(0.6f, soft[1], 0.001f)
+        // the same in both directions
+        assertEquals(0.5f, DimMap(3, 3, FloatArray(9) { 0.5f }).softened()[4], 0.001f)
+    }
+
+    @Test
     fun `white things get darker than grey ones`() {
         fun icon(luma: Float): Float {
             val tracker = StillTracker(72, 160)
@@ -89,7 +113,7 @@ class LogicTest {
             val bright = tracker.stillCells(18, 40, 140_000, 120_000, 3)
             val steady = tracker.stillCells(18, 40, 140_000, 120_000, 3, onlyBright = false)
             // the cell is full of icon, so let it count as an icon
-            return pickStill(bright, FloatArray(steady.size) { steady[it] * 0.7f }, null, 18, 40, tracker.glow(18, 40)).dims.max()
+            return pickStill(bright, FloatArray(steady.size) { steady[it] * 0.7f }, null, 18, 40, tracker.glow(18, 40)).icons.max()
         }
         assertEquals(1f, icon(255f), 0.01f)
         assertTrue(icon(160f) in 0.55f..0.7f)
@@ -135,7 +159,7 @@ class LogicTest {
         val bright = tracker.stillCells(cols, rows, now, 120_000, 3)
         val steady = tracker.stillCells(cols, rows, now, 120_000, 3, onlyBright = false)
         val page = if (touched) null else tracker.stillCells(cols, rows, now, 120_000)
-        return pickStill(bright, steady, page, cols, rows).dims.dimmed()
+        return pickStill(bright, steady, page, cols, rows).all.dimmed()
     }
 
     // like a settings page: words on white that move with every scroll

@@ -32,6 +32,22 @@ class DimMap(val cols: Int, val rows: Int, val cells: FloatArray = FloatArray(co
 
     fun times(by: Float) = DimMap(cols, rows, FloatArray(cells.size) { cells[it] * by })
 
+    // the mean of each cell after the gpu has stretched the map, neighbours run into it a bit
+    fun softened(): FloatArray {
+        val across = FloatArray(cells.size) { i ->
+            val x = i % cols
+            val y = i / cols
+            0.75f * cells[i] + 0.125f * (cell(x - 1, y) + cell(x + 1, y))
+        }
+        return FloatArray(cells.size) { i ->
+            val x = i % cols
+            val y = i / cols
+            val up = across[(y - 1).coerceAtLeast(0) * cols + x]
+            val down = across[(y + 1).coerceAtMost(rows - 1) * cols + x]
+            0.75f * across[i] + 0.125f * (up + down)
+        }
+    }
+
     fun same(other: DimMap) =
         cols == other.cols && rows == other.rows && cells.contentEquals(other.cells)
 }

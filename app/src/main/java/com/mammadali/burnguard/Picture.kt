@@ -28,11 +28,15 @@ fun readPicture(shot: ScreenshotResult): Picture? {
 
 // takes our own covers out of the picture again
 // where says how strong the mask is in each place, null is everywhere
-fun Picture.without(mask: Mask, where: DimMap?, still: DimMap?): FloatArray {
+// icons are their maps with how far each is faded in
+fun Picture.without(mask: Mask, where: DimMap?, still: DimMap?, icons: List<Pair<DimMap, Float>>): FloatArray {
+    val soft = icons.filter { it.first.cells.size == luma.size }.map { (map, share) -> map.softened() to share }
     return FloatArray(luma.size) { i ->
         val x = (i % width + 0.5f) / width
         val y = (i / width + 0.5f) / height
         val open = 1f - mask.share * (where?.at(x, y) ?: 1f)
-        luma[i] / (open * (1f - (still?.at(x, y) ?: 0f)))
+        var left = open * (1f - (still?.at(x, y) ?: 0f))
+        for ((dims, share) in soft) left *= 1f - dims[i] * share
+        luma[i] / left
     }
 }

@@ -32,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
@@ -72,17 +74,21 @@ private fun <T> Choices(options: List<T>, chosen: T, title: (T) -> Int, scene: (
 private fun Choice(scene: Scene, title: String, chosen: Boolean, seconds: State<Float>, modifier: Modifier, onClick: () -> Unit) {
     val context = LocalContext.current
     val shape = RoundedCornerShape(22.dp)
+    var visible by remember { mutableStateOf(false) }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(0.58f)
+                .onGloballyPositioned { visible = !it.boundsInWindow().isEmpty }
                 .clip(shape)
                 .border(if (chosen) 2.5.dp else 1.dp, if (chosen) Sun else GlassLine, shape)
                 .semantics { selected = chosen }
                 .clickable(onClickLabel = title, onClick = onClick),
         ) {
             Canvas(Modifier.fillMaxSize().padding(2.dp).clip(shape)) {
+                // a picture that was scrolled away stands still
+                if (!visible) return@Canvas
                 val now = momentNow(context, seconds.value)
                 drawIntoCanvas { scene.show(it.nativeCanvas, size.width, size.height, now) }
             }

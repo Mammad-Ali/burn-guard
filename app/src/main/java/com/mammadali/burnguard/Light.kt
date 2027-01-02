@@ -16,7 +16,7 @@ fun fadeAt(p: Float): Float {
 }
 
 // a guess at how much of the screen's light the covers take away, as if the picture were even
-fun savedShare(screen: Area, bars: List<Area>, barDim: Float, maskShare: Float, still: DimMap?): Float {
+fun savedShare(screen: Area, bars: List<Area>, barDim: Float, maskShare: Float, still: DimMap?, icons: DimMap? = null): Float {
     val whole = (screen.width.toFloat() * screen.height).coerceAtLeast(1f)
     val inBars = bars.sumOf { bar ->
         val part = bar.width.toFloat() * bar.height / whole
@@ -24,6 +24,7 @@ fun savedShare(screen: Area, bars: List<Area>, barDim: Float, maskShare: Float, 
         part * mean
     }.toFloat()
     val inStill = still?.cells?.map { lightSaved(it) }?.average()?.toFloat() ?: 0f
-    val left = (1f - inBars - inStill).coerceIn(0f, 1f) * (1f - maskShare)
+    val inIcons = icons?.cells?.map { lightSaved(it) }?.average()?.toFloat() ?: 0f
+    val left = (1f - inBars - inStill - inIcons).coerceIn(0f, 1f) * (1f - maskShare)
     return 1f - left
 }

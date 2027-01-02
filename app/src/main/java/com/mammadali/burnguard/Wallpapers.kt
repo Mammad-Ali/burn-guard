@@ -23,7 +23,7 @@ class StarsScene : Scene() {
     override fun draw(c: Canvas, w: Float, h: Float, m: Moment) {
         stars(c, field, m.seconds * 0.6f, w, h, 0.85f)
         gold.each(m.seconds * 0.45f, w, h) { x, y, r, a ->
-            c.drawCircle(x, y, r * 5 * dp, ball(x, y, r * 5 * dp, Color.argb((70 * a).toInt(), 255, 198, 26), Color.TRANSPARENT))
+            glow(c, x, y, r * 6 * dp, 0.4f * a)
             c.drawCircle(x, y, r * 1.2f * dp, fill(YELLOW, a))
         }
     }
@@ -56,15 +56,14 @@ class OrbitScene : Scene() {
             var last = OrbitPoint(0f, p.ring * size, tilt)
             for (i in 1..80) {
                 val next = OrbitPoint(i * TURN / 80, p.ring * size, tilt)
-                c.drawLine(last.x, last.y, next.x, next.y, line(Color.WHITE, 0.9f, 0.10f + 0.13f * (next.depth + 1) / 2))
+                c.drawLine(last.x, last.y, next.x, next.y, piece(Color.WHITE, 0.9f, 0.10f + 0.13f * (next.depth + 1) / 2))
                 last = next
             }
         }
         val places = planets.map { it to OrbitPoint(it.start + t * TURN / it.lap, it.ring * size, tilt) }
         places.filter { it.second.depth < 0 }.forEach { (p, at) -> planet(c, p, at) }
 
-        val glow = size * 0.62f
-        c.drawCircle(0f, 0f, glow, ball(0f, 0f, glow, Color.argb(120, 255, 198, 26), Color.argb(34, 255, 198, 26), Color.TRANSPARENT))
+        glow(c, 0f, 0f, size * 0.66f, 0.55f)
         val sun = 21 * dp * (1f + 0.03f * wave(t, 1.9f))
         c.drawCircle(0f, 0f, sun, ball(-sun * 0.3f, -sun * 0.35f, sun * 1.5f, 0xFFFFF3C4.toInt(), YELLOW, 0xFFC98A00.toInt()))
         places.filter { it.second.depth >= 0 }.forEach { (p, at) -> planet(c, p, at) }
@@ -133,13 +132,12 @@ class CometsScene : Scene() {
             for (i in 1..34) {
                 val (nx, ny) = at(p - i * 0.0085f)
                 val k = 1f - i / 34f
-                c.drawLine(px, py, nx, ny, line(blend(0xFFDADAE0.toInt(), YELLOW, k * 1.3f - 0.2f), 3.4f * comet.size * k, 0.85f * k * k))
+                c.drawLine(px, py, nx, ny, piece(blend(0xFFDADAE0.toInt(), YELLOW, k * 1.3f - 0.2f), 3.4f * comet.size * k, 0.85f * k * k))
                 px = nx
                 py = ny
             }
             val (x, y) = at(p)
-            val r = 15 * dp * comet.size
-            c.drawCircle(x, y, r, ball(x, y, r, Color.argb(150, 255, 210, 80), Color.TRANSPARENT))
+            glow(c, x, y, 19 * dp * comet.size, 0.75f)
             c.drawCircle(x, y, 2.5f * dp * comet.size, fill(0xFFFFF6D8.toInt()))
         }
     }
