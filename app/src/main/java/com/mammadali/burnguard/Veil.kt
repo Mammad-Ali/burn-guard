@@ -29,7 +29,7 @@ class Veil(private val context: Context, private val wm: WindowManager) {
     fun show(screen: Area, mask: Mask, step: Int, where: DimMap?, still: DimMap, icons: DimMap?) {
         if (screen != area) hide()
         val current = view ?: VeilView(context).also {
-            wm.addView(it, overlay(screen, "Burn Guard veil"))
+            if (!wm.put(it, overlay(screen, "Burn Guard veil"))) return
             view = it
             area = screen
         }
@@ -44,7 +44,7 @@ class Veil(private val context: Context, private val wm: WindowManager) {
         current.still.stop()
         current.where.stop()
         current.icons.stop()
-        wm.removeViewImmediate(current)
+        wm.take(current)
         view = null
         area = null
     }

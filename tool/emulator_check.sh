@@ -248,7 +248,10 @@ editor)
     on input swipe 810 1056 950 1300 600; sleep 1; shot 04-bigger
     on input tap 330 2140; sleep 1.5; shot 05-second
     on input swipe 540 1100 540 1900 700; sleep 1; shot 06-moved-down
-    on input tap 721 262; sleep 6; shot 07-done
+    # the buttons are at the bottom or at the top, away from the chosen area
+    saved() { on cat /data/data/$ID/shared_prefs/guard.xml | grep -qE 'Area\|[0-9]'; }
+    on input tap 721 2140; sleep 3; saved || { on input tap 721 262; sleep 3; }
+    sleep 4; shot 07-done
     on cat /data/data/$ID/shared_prefs/guard.xml | grep -oE 'Area\|[0-9.,;]+' && echo "ok: areas saved" || { echo "FAIL: areas not saved"; failed=1; }
     ;;
 savers)

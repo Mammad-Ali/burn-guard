@@ -27,7 +27,7 @@ class Strip(private val context: Context, private val wm: WindowManager, private
         val current = view ?: View(context).apply { alpha = 0f }
         if (added || newEdge != edge || newDim != dim) current.background = fade(newEdge, newDim)
         if (added) {
-            wm.addView(current, overlay(newArea, "Burn Guard $name"))
+            if (!wm.put(current, overlay(newArea, "Burn Guard $name"))) return
             view = current
         } else if (newArea != area) {
             wm.updateViewLayout(current, overlay(newArea, "Burn Guard $name"))
@@ -41,7 +41,7 @@ class Strip(private val context: Context, private val wm: WindowManager, private
     fun hide() {
         val current = view ?: return
         current.animate().cancel()
-        wm.removeViewImmediate(current)
+        wm.take(current)
         view = null
         area = null
     }
@@ -76,6 +76,18 @@ class Strip(private val context: Context, private val wm: WindowManager, private
     private companion object {
         const val FADE_MS = 350L
     }
+}
+
+// android refuses a window when the service was switched off a moment ago
+fun WindowManager.put(view: View, params: LayoutParams) = try {
+    addView(view, params)
+    true
+} catch (e: WindowManager.BadTokenException) {
+    false
+}
+
+fun WindowManager.take(view: View) {
+    if (view.isAttachedToWindow || view.parent != null) removeViewImmediate(view)
 }
 
 fun overlay(area: Area, name: String) = LayoutParams(

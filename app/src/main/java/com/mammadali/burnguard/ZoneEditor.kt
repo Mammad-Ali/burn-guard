@@ -37,7 +37,7 @@ class ZoneEditor(private val context: Context, private val wm: WindowManager) {
 
     fun close() {
         val current = view ?: return
-        wm.removeViewImmediate(current)
+        wm.take(current)
         view = null
         GuardState.testing = false
     }
@@ -75,8 +75,7 @@ class ZoneEditor(private val context: Context, private val wm: WindowManager) {
     }
 
     private fun put(new: View, params: LayoutParams) {
-        wm.addView(new, params)
-        view = new
+        if (wm.put(new, params)) view = new else GuardState.testing = false
     }
 
     private fun window(w: Int, h: Int, at: Int) = overlay(Area(0, 0, 0, 0), "Burn Guard areas").apply {
