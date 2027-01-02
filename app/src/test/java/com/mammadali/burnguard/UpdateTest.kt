@@ -13,7 +13,7 @@ class UpdateTest {
         val url = "https://github.com/Mammad-Ali/burn-guard/releases/download/v1.1.0/BurnGuard.apk"
         assertEquals(
             Update("1.1.0", "New things", url, 2000),
-            parseUpdate("""{"version": "1.1.0", "notes": "New things\\n", "size": 2000}"""),
+            parseUpdate("""{"version": "1.1.0", "notes": "New things\n", "size": 2000}"""),
         )
     }
 
