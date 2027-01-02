@@ -9,12 +9,13 @@ Millions of Android phones have OLED screens, and the parts that never move, lik
 ## What it does
 
 - **Bars**: a soft shadow over the status and navigation bars. It gets out of the way in full-screen video, when you pull down the notification shade and when you press a navigation button
-- **Pixel mask**: a few pixels rest at a time, and the pattern moves every minute so they all take turns
-- **Still areas**: finds bright things that haven't moved for two minutes and dims only those
+- **Pixel mask**: a few pixels rest at a time, and the pattern moves every minute so they all take turns. It can work only where nothing moves, only in areas you choose, or everywhere
+- **Still areas**: finds icons, bars and resting pages that don't move and dims only those, in their own shape. You can choose areas yourself, how dark they get and how long to wait
 - **Rules for every app**: off, light or strong, and each kind of protection on its own
 - **Light saved**: an estimate of how much less light your screen gave off, per day and per app
 - **Burn-in test**: five full-screen colours to find marks
-- **Star wallpaper, night clock and a widget**, all on black
+- **Five live wallpapers, five screen savers and a widget**, all on black
+- **An always-on clock** in five styles, in another place every minute. It needs more battery than the one built into your phone
 - Updates inside the app and an optional weekly summary
 
 It can't repair marks you already have. Nothing can, those pixels are worn out. It only slows them down.
@@ -28,7 +29,7 @@ Android 12 or newer. Get `BurnGuard.apk` from the releases page and open it.
 
 ## Privacy
 
-Burn Guard needs the Accessibility permission to draw over the bars, to see which app is open and to look for things that don't move. To do that it looks at the screen every 20 seconds or so. Each look stays on the phone and is deleted right away.
+Burn Guard needs the Accessibility permission to draw over the bars, to see which app is open and to look for things that don't move. To do that it looks at the screen every 10 seconds or so. Each look stays on the phone and is deleted right away. It remembers only where the fixed icons of each app are, and you can make it forget.
 
 The internet is used only to ask GitHub for a newer version, and you can turn the daily check off. No account, no ads, no tracking.
 

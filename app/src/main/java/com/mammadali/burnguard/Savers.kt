@@ -88,6 +88,8 @@ class DigitsScene : Scene() {
             }
             path.rewind()
             p.getTextPath(text, 0, text.length, cx, y, path)
+            // some numbers are made of overlapping parts, only the outer line should show
+            path.op(path, android.graphics.Path.Op.UNION)
             c.drawPath(path, p)
             p.letterSpacing = 0f
         }

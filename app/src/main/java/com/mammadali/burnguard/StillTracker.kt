@@ -52,10 +52,11 @@ class StillTracker(val width: Int, val height: Int) {
     // how much of each cell changed in the last picture
     fun movedCells(cols: Int, rows: Int) = cells(cols, rows) { if (movedNow[it]) 1f else 0f }
 
-    // how bright the bright points of each cell are, from 0 at the limit to 1 for white
-    fun glow(cols: Int, rows: Int): FloatArray {
-        val share = cells(cols, rows) { if (seen[it] >= BRIGHT) 1f else 0f }
-        val light = cells(cols, rows) { if (seen[it] >= BRIGHT) (seen[it] - BRIGHT) / (255f - BRIGHT) else 0f }
+    // how bright the still bright points of each cell are, from 0 at the limit to 1 for white
+    fun glow(cols: Int, rows: Int, now: Long, after: Long): FloatArray {
+        fun counts(i: Int) = seen[i] >= BRIGHT && now - since[i] >= after
+        val share = cells(cols, rows) { if (counts(it)) 1f else 0f }
+        val light = cells(cols, rows) { if (counts(it)) (seen[it] - BRIGHT) / (255f - BRIGHT) else 0f }
         return FloatArray(share.size) { if (share[it] == 0f) 0f else (light[it] / share[it]).coerceIn(0f, 1f) }
     }
 

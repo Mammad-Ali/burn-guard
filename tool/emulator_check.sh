@@ -248,7 +248,7 @@ editor)
     on input swipe 810 1056 950 1300 600; sleep 1; shot 04-bigger
     on input tap 330 2140; sleep 1.5; shot 05-second
     on input swipe 540 1100 540 1900 700; sleep 1; shot 06-moved-down
-    on input tap 941 262; sleep 2; shot 07-done
+    on input tap 721 262; sleep 6; shot 07-done
     on cat /data/data/$ID/shared_prefs/guard.xml | grep -oE 'Area\|[0-9.,;]+' && echo "ok: areas saved" || { echo "FAIL: areas not saved"; failed=1; }
     ;;
 savers)
@@ -277,11 +277,16 @@ always)
     on input keyevent POWER; sleep 2; echo "power again: $(awake) $(top)"; shot 03-awake
     [[ "$(top)" == *AlwaysActivity* ]] && { echo "FAIL: clock in the way"; failed=1; }
     sleep 3; on input keyevent SLEEP; sleep 5; echo "sleep again: $(awake) $(top)"
-    on "input tap 540 1200 & input tap 540 1200; wait"; sleep 2; echo "double tap: $(awake) $(top)"
-    [[ "$(top)" == *AlwaysActivity* ]] && { echo "FAIL: double tap does not open"; failed=1; } || echo "ok: double tap opens"
-    sleep 3; on input keyevent SLEEP; sleep 5; echo "sleep again: $(awake) $(top)"
-    on input swipe 540 1800 540 700 120; sleep 2; echo "swipe up: $(awake) $(top)"
-    [[ "$(top)" == *AlwaysActivity* ]] && { echo "FAIL: swipe up does not open"; failed=1; } || echo "ok: swipe up opens"
+    opens() {
+        [[ "$(top)" == *AlwaysActivity* ]] || { echo "FAIL: $1, the clock was not on before"; failed=1; return; }
+        on "$2"; sleep 2; echo "$1: $(awake) $(top)"
+        [[ "$(top)" == *AlwaysActivity* ]] && { echo "FAIL: $1 does not open"; failed=1; } || echo "ok: $1 opens"
+    }
+    opens "double tap" "input tap 540 1200 & sleep 0.15; input tap 540 1200; wait"; shot 04-after-tap
+    # with the clock still there, this press turns the screen off, the next one on
+    [[ "$(top)" == *AlwaysActivity* ]] && { on input keyevent POWER; sleep 4; on input keyevent POWER; }
+    sleep 4; on input keyevent SLEEP; sleep 5
+    opens "swipe up" "input swipe 540 1800 540 700 120"; shot 05-after-swipe
     ;;
 update)
     settle < /dev/null

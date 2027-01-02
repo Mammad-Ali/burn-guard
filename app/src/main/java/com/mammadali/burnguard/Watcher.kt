@@ -83,7 +83,7 @@ class Watcher(private val places: Places) {
         val after = rules.stillWait * 1000L
         if (now - startedAt >= after + 20_000) visitIsLong = true
 
-        val glow = points.glow(cols, rows)
+        val glow = points.glow(cols, rows, now, minOf(15_000L, after))
         val page = if (rules.restPages && now - touchedAt >= after) points.stillCells(cols, rows, now, after) else null
         val pick = pickStill(
             points.stillCells(cols, rows, now, after, outlived = 3),

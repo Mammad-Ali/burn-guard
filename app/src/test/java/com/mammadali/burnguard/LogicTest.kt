@@ -123,7 +123,7 @@ class LogicTest {
             val bright = tracker.stillCells(18, 40, 140_000, 120_000, 3)
             val steady = tracker.stillCells(18, 40, 140_000, 120_000, 3, onlyBright = false)
             // the cell is full of icon, so let it count as an icon
-            return pickStill(bright, FloatArray(steady.size) { steady[it] * 0.7f }, null, 18, 40, tracker.glow(18, 40)).icons.max()
+            return pickStill(bright, FloatArray(steady.size) { steady[it] * 0.7f }, null, 18, 40, tracker.glow(18, 40, 140_000, 120_000)).icons.max()
         }
         assertEquals(1f, icon(255f), 0.01f)
         assertTrue(icon(160f) in 0.55f..0.7f)

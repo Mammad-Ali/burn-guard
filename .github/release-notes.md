@@ -1,1 +1,6 @@
+- Smart pixel mask: works only where nothing moves, so videos stay clear
+- Choose your own areas for the pixel mask and for dimming, right on top of any app
+- Better still areas: icons are dimmed in their own shape, and Burn Guard remembers where they are
+- Settings for darkness, waiting time and resting pages
+- Five live wallpapers, five screen savers and five always-on clocks
 - The update check also works when many people share one internet address
