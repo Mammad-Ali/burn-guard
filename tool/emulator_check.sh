@@ -5,8 +5,11 @@ set -u
 PART=$1
 ID=com.mammadali.burnguard
 mkdir -p shots
+# the same galleries with the drawing done inside the emulated phone
+GPU=swiftshader_indirect
+[ "$PART" = gallery-guest ] && { GPU=guest; PART=gallery; }
 
-"$ANDROID_HOME/emulator/emulator" -avd check -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > shots/emulator.log 2>&1 &
+"$ANDROID_HOME/emulator/emulator" -avd check -no-window -no-audio -no-boot-anim -no-snapshot -gpu $GPU > shots/emulator.log 2>&1 &
 EMULATOR=$!
 ADB="$ANDROID_HOME/platform-tools/adb"
 
@@ -223,6 +226,7 @@ settings)
     ;;
 gallery)
     settle < /dev/null
+    on settings put global hide_error_dialogs 0
     on am start -W -n $ID/.MainActivity; sleep 4
     tab 910; shot 01-more
     on input tap 540 465; sleep 3; shot 02-wallpapers
@@ -244,6 +248,8 @@ editor)
     on input swipe 810 1056 950 1300 600; sleep 1; shot 04-bigger
     on input tap 330 2140; sleep 1.5; shot 05-second
     on input swipe 540 1100 540 1900 700; sleep 1; shot 06-moved-down
+    on input tap 941 262; sleep 2; shot 07-done
+    on cat /data/data/$ID/shared_prefs/guard.xml | grep -oE 'Area\|[0-9.,;]+' && echo "ok: areas saved" || { echo "FAIL: areas not saved"; failed=1; }
     ;;
 savers)
     for s in Wander Hands Digits Planets Dots; do
@@ -271,8 +277,11 @@ always)
     on input keyevent POWER; sleep 2; echo "power again: $(awake) $(top)"; shot 03-awake
     [[ "$(top)" == *AlwaysActivity* ]] && { echo "FAIL: clock in the way"; failed=1; }
     sleep 3; on input keyevent SLEEP; sleep 5; echo "sleep again: $(awake) $(top)"
-    on "input tap 540 1200; input tap 540 1200"; sleep 2; echo "double tap: $(awake) $(top)"
-    [[ "$(top)" == *AlwaysActivity* ]] && { echo "FAIL: double tap does not open"; failed=1; }
+    on "input tap 540 1200 & input tap 540 1200; wait"; sleep 2; echo "double tap: $(awake) $(top)"
+    [[ "$(top)" == *AlwaysActivity* ]] && { echo "FAIL: double tap does not open"; failed=1; } || echo "ok: double tap opens"
+    sleep 3; on input keyevent SLEEP; sleep 5; echo "sleep again: $(awake) $(top)"
+    on input swipe 540 1800 540 700 120; sleep 2; echo "swipe up: $(awake) $(top)"
+    [[ "$(top)" == *AlwaysActivity* ]] && { echo "FAIL: swipe up does not open"; failed=1; } || echo "ok: swipe up opens"
     ;;
 update)
     settle < /dev/null

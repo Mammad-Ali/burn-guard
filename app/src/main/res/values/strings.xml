@@ -163,8 +163,8 @@
     <string name="always_title">Always-on display</string>
     <string name="always_switch">Show a clock when the screen is off</string>
     <string name="always_body">Very dim, with few lit pixels, and every minute in another place</string>
-    <string name="always_notes">It uses more battery than the one your phone came with, because Android keeps the low-power mode for the phone maker. Turn your phone’s own always-on display off first. Double tap to open the lock screen. It turns off in a pocket and below 15% battery.</string>
-    <string name="always_hint">Double tap to open</string>
+    <string name="always_notes">It uses more battery than the one your phone came with, because Android keeps the low-power mode for the phone maker. Turn your phone’s own always-on display off first. Double tap or swipe up to open the lock screen. It turns off in a pocket and below 15% battery.</string>
+    <string name="always_hint">Double tap or swipe up</string>
     <string name="when_ten">10 minutes</string>
     <string name="when_charging">Charging</string>
     <string name="when_always">Always</string>

@@ -79,7 +79,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [bars, layouts, test, apps, still, guide, more, extras, mask, icons, settings, gallery, editor, savers, always]
+        part: [bars, layouts, test, apps, still, guide, more, extras, mask, icons, settings, gallery, gallery-guest, editor, savers, always]
     env:
       ANDROID_AVD_HOME: ${{ github.workspace }}/avd
     steps:

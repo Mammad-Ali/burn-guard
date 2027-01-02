@@ -12,8 +12,8 @@ class Motion {
     // moved is how much of each cell changed since the last picture
     fun add(moved: FloatArray) {
         if (past.isNotEmpty() && past.last().size != moved.size) past.clear()
-        past.addLast(BooleanArray(moved.size) { moved[it] >= 0.12f })
-        if (past.size > 3) past.removeFirst()
+        past.addLast(BooleanArray(moved.size) { moved[it] >= 0.3f })
+        if (past.size > 5) past.removeFirst()
     }
 
     fun moving(): BooleanArray {
@@ -41,6 +41,12 @@ fun maskAround(moving: BooleanArray, cols: Int, rows: Int): DimMap {
         val left = parts.minOf { it % cols }
         val right = parts.maxOf { it % cols }
         for (y in parts.minOf { it / cols }..parts.maxOf { it / cols }) map.cells.fill(0f, y * cols + left, y * cols + right + 1)
+    }
+    // a dark or quiet side of a video looks still for a while. when a third of a row moves,
+    // the video most likely has the whole width
+    for (y in 0 until rows) {
+        val row = y * cols until (y + 1) * cols
+        if (row.count { map.cells[it] == 0f } >= cols / 3f) row.forEach { map.cells[it] = 0f }
     }
     return map
 }

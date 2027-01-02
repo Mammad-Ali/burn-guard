@@ -90,7 +90,9 @@ class StillTracker(val width: Int, val height: Int) {
             val i = y * width + x
             if (dim == 0f || seen[i] < BRIGHT || now - since[i] < after || changes - changesThen[i] < outlived) continue
             for (py in maxOf(0, y - 1)..minOf(height - 1, y + 1)) for (px in maxOf(0, x - 1)..minOf(width - 1, x + 1)) {
-                out[py * width + px] = maxOf(out[py * width + px], dim)
+                // half as dark next to the icon, for a soft edge
+                val here = if (px == x && py == y) dim else dim / 2
+                out[py * width + px] = maxOf(out[py * width + px], here)
             }
         }
         return out

@@ -17,6 +17,7 @@ class Watcher(private val places: Places) {
         private set
 
     private var tracker: StillTracker? = null
+    private var dimmed = FloatArray(0)
     private val motion = Motion()
     private var motionAt = 0L
     private var looks = 0
@@ -48,6 +49,7 @@ class Watcher(private val places: Places) {
         pageRests = false
         still = DimMap(still.cols, still.rows)
         icons = null
+        dimmed = FloatArray(0)
         where = DimMap(where.cols, where.rows)
     }
 
@@ -101,6 +103,13 @@ class Watcher(private val places: Places) {
             }
         }
         still = DimMap(cols, rows, pick.dims)
+        // small errors in the pictures should not make an icon lighter and darker again
+        if (dimmed.size != pick.icons.size) dimmed = FloatArray(pick.icons.size)
+        for (i in dimmed.indices) {
+            if (pick.icons[i] > 0f && dimmed[i] > 0f) pick.icons[i] = dimmed[i]
+            if (early[i] > 0f && dimmed[i] > 0f) early[i] = dimmed[i]
+            dimmed[i] = maxOf(pick.icons[i], early[i])
+        }
 
         val shape = points.shapeOf(pick.icons, cols, rows, now, after, outlived = 3)
         if (early.any { it > 0f }) {

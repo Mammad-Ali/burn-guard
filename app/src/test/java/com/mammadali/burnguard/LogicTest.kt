@@ -53,6 +53,16 @@ class LogicTest {
     }
 
     @Test
+    fun `a video with a quiet side is still one video`() {
+        val moving = BooleanArray(200) { it / 10 in 4..8 && it % 10 in listOf(1, 2, 5, 6) }
+        val map = maskAround(moving, 10, 20)
+        for (i in 0 until 200) assertEquals("cell $i", if (i / 10 in 4..8) 0f else 1f, map.cells[i], 0f)
+        // a small picture in picture keeps its size
+        val small = maskAround(BooleanArray(200) { it / 10 in 4..6 && it % 10 in 8..9 }, 10, 20)
+        assertEquals(6, small.cells.count { it == 0f })
+    }
+
+    @Test
     fun `the smart mask covers a still page and ignores small things`() {
         val motion = Motion()
         repeat(3) { motion.add(FloatArray(200) { i -> if (i == 55 || i == 56) 1f else 0f }) }
@@ -89,7 +99,7 @@ class LogicTest {
         val shape = tracker.shapeOf(wanted, 18, 40, 140_000, 120_000, 3)
         for (i in shape.indices) {
             val edge = i % 72 in 59..66 && i / 72 in 80..85
-            assertEquals("point $i", if (edge) 0.8f else 0f, shape[i], 0f)
+            assertEquals("point $i", if (icon(i)) 0.8f else if (edge) 0.4f else 0f, shape[i], 0f)
         }
     }
 

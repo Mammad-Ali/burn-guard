@@ -22,6 +22,7 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.widget.Toast
+import kotlin.math.abs
 
 enum class AlwaysWhen(val title: Int) {
     TenMinutes(R.string.when_ten),
@@ -87,6 +88,11 @@ class AlwaysActivity : Activity(), SensorEventListener {
 
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
                 Toast.makeText(this@AlwaysActivity, R.string.always_hint, Toast.LENGTH_SHORT).show()
+                return true
+            }
+
+            override fun onFling(from: MotionEvent?, to: MotionEvent, vx: Float, vy: Float): Boolean {
+                if (vy < -600 * resources.displayMetrics.density && -vy > abs(vx)) finish()
                 return true
             }
 

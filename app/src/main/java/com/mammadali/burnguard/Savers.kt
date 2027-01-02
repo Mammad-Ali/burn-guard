@@ -86,7 +86,9 @@ class DigitsScene : Scene() {
                     intArrayOf(0xFF3C3C41.toInt(), GOLD, 0xFFC8C8CE.toInt(), 0xFF3C3C41.toInt()), null, Shader.TileMode.CLAMP,
                 )
             }
-            c.drawText(text, cx, y, p)
+            path.rewind()
+            p.getTextPath(text, 0, text.length, cx, y, path)
+            c.drawPath(path, p)
             p.letterSpacing = 0f
         }
         c.drawText(m.date, cx, cy + 198 * dp, words(GREY, 15f, MEDIUM, 0.9f))
