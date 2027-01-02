@@ -29,7 +29,6 @@ import kotlinx.coroutines.launch
 private const val HALF_W = 0.48f
 private const val HALF_H = 1f
 private const val HALF_T = 0.05f
-private const val TURN = 2 * PI.toFloat()
 
 private class P2(val x: Float, val y: Float)
 

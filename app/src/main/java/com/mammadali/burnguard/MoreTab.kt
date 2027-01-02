@@ -1,15 +1,11 @@
 package com.mammadali.burnguard
 
 import android.Manifest
-import android.app.WallpaperManager
 import android.appwidget.AppWidgetManager
-import android.content.ActivityNotFoundException
 import android.content.ComponentName
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -30,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -38,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -52,29 +50,32 @@ import kotlinx.coroutines.withContext
 
 private const val SOURCE = "https://github.com/Mammad-Ali/burn-guard"
 
-// not every phone has every settings page
-private fun Context.open(vararg intents: Intent) {
-    for (intent in intents) try {
-        return startActivity(intent)
-    } catch (e: ActivityNotFoundException) {
-        continue
-    }
-}
+private enum class MorePage { List, Wallpapers, Savers, Always, About }
 
 @Composable
 fun MoreTab(prefs: Prefs, bottomSpace: Dp, onGuide: () -> Unit) {
-    var about by rememberSaveable { mutableStateOf(false) }
-    BackHandler(about) { about = false }
-    Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = bottomSpace),
-        Arrangement.spacedBy(12.dp),
-    ) {
-        if (about) About { about = false } else Extras(prefs, onGuide) { about = true }
+    var page by rememberSaveable { mutableStateOf(MorePage.List) }
+    val back = { page = MorePage.List }
+    BackHandler(page != MorePage.List, back)
+    // every page starts at its top
+    key(page) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = bottomSpace),
+            Arrangement.spacedBy(12.dp),
+        ) {
+            when (page) {
+                MorePage.List -> Extras(prefs, onGuide) { page = it }
+                MorePage.Wallpapers -> { PageTitle(R.string.wallpaper_title, back); WallpaperPage(prefs) }
+                MorePage.Savers -> { PageTitle(R.string.clock_title, back); SaverPage(prefs) }
+                MorePage.Always -> { PageTitle(R.string.always_title, back); AlwaysPage(prefs) }
+                MorePage.About -> { PageTitle(R.string.about, back); About() }
+            }
+        }
     }
 }
 
 @Composable
-private fun Extras(prefs: Prefs, onGuide: () -> Unit, onAbout: () -> Unit) {
+private fun Extras(prefs: Prefs, onGuide: () -> Unit, onPage: (MorePage) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var weekly by remember { mutableStateOf(prefs.weeklySummary && Notices.allowed(context)) }
@@ -88,28 +89,12 @@ private fun Extras(prefs: Prefs, onGuide: () -> Unit, onAbout: () -> Unit) {
     Header(stringResource(R.string.more), stringResource(R.string.more_sub))
     UpdateCard()
 
-    GlassCard(Modifier.fillMaxWidth()) {
-        Title(stringResource(R.string.wallpaper_title))
-        Body(stringResource(R.string.wallpaper_body))
-        LineButton(stringResource(R.string.wallpaper_set)) {
-            val stars = ComponentName(context, StarWallpaper::class.java)
-            context.open(
-                Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
-                    .putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, stars),
-                Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER),
-            )
-        }
-    }
-    GlassCard(Modifier.fillMaxWidth()) {
-        Title(stringResource(R.string.clock_title))
-        Body(stringResource(R.string.clock_body))
-        LineButton(stringResource(R.string.clock_show)) {
-            context.startActivity(Intent(context, NightClockActivity::class.java))
-        }
-        LineButton(stringResource(R.string.clock_set)) {
-            context.open(Intent(Settings.ACTION_DREAM_SETTINGS), Intent(Settings.ACTION_DISPLAY_SETTINGS))
-        }
-    }
+    PageCard(R.string.wallpaper_title, stringResource(R.string.five_now, stringResource(prefs.wallpaper.title))) { onPage(MorePage.Wallpapers) }
+    PageCard(R.string.clock_title, stringResource(R.string.five_now, stringResource(prefs.saver.title))) { onPage(MorePage.Savers) }
+    PageCard(
+        R.string.always_title,
+        if (prefs.alwaysOn) stringResource(R.string.five_now, stringResource(prefs.always.title)) else stringResource(R.string.off),
+    ) { onPage(MorePage.Always) }
     GlassCard(Modifier.fillMaxWidth()) {
         Title(stringResource(R.string.widget_title))
         Body(stringResource(R.string.widget_body))
@@ -141,19 +126,32 @@ private fun Extras(prefs: Prefs, onGuide: () -> Unit, onAbout: () -> Unit) {
             }
         }
     }
-    LineButton(stringResource(R.string.about), onAbout)
+    LineButton(stringResource(R.string.about)) { onPage(MorePage.About) }
     LineButton(stringResource(R.string.guide_again), onGuide)
 }
 
 @Composable
-private fun About(onBack: () -> Unit) {
-    val context = LocalContext.current
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onBack), Alignment.Center) {
-            Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back), tint = Color.White)
-        }
-        Text(stringResource(R.string.about), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Sun)
+private fun PageTitle(title: Int, onBack: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onBack), Alignment.Center) {
+        Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back), tint = Color.White)
     }
+    Text(stringResource(title), fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = Sun)
+}
+
+@Composable
+private fun PageCard(title: Int, body: String, onClick: () -> Unit) = GlassCard(Modifier.fillMaxWidth(), onClick) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Title(stringResource(title))
+            Body(body)
+        }
+        Icon(painterResource(R.drawable.ic_back), null, Modifier.size(20.dp).rotate(180f), tint = Mid)
+    }
+}
+
+@Composable
+private fun About() {
+    val context = LocalContext.current
     GlassCard(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Image(painterResource(R.drawable.ic_phone), null, Modifier.size(84.dp).clip(CircleShape).background(Color.Black))

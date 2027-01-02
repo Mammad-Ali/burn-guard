@@ -40,10 +40,10 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
-fun GuardTab(prefs: Prefs, bottom: Modifier) {
+fun GuardTab(prefs: Prefs, bottom: Modifier, onSettings: () -> Unit) {
     // the widget can change it too
     var on by remember(GuardState.covered) { mutableStateOf(prefs.on) }
-    var rules by remember { mutableStateOf(prefs.others) }
+    var rules by remember(GuardState.rulesVersion) { mutableStateOf(prefs.others) }
     val change = { new: Rules -> rules = new; prefs.others = new }
     val running = GuardState.running
     val active = running && on && rules.level != Level.Off
@@ -52,7 +52,7 @@ fun GuardTab(prefs: Prefs, bottom: Modifier) {
         if (active && rules.bars) 1f - lightSaved(rules.level.bar) else 1f, tween(600), label = "bars",
     )
     val still by animateFloatAsState(
-        if (active && rules.still) 1f - lightSaved(rules.level.still) else 1f, tween(600), label = "still",
+        if (active && rules.still) 1f - lightSaved(rules.dim) else 1f, tween(600), label = "still",
     )
 
     Column(Modifier.verticalScroll(rememberScrollState()).then(bottom), Arrangement.spacedBy(12.dp)) {
@@ -87,21 +87,22 @@ fun GuardTab(prefs: Prefs, bottom: Modifier) {
         Body(stringResource(R.string.rules_others))
         LevelPills(rules.level) { change(rules.copy(level = it)) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Tile(R.string.bars, R.string.bars_on, rules.bars, active, Modifier.weight(1f)) {
+            Tile(R.string.bars, stringResource(R.string.bars_on), rules.bars, active, Modifier.weight(1f)) {
                 change(rules.copy(bars = it))
             }
-            Tile(R.string.mask, R.string.mask_on, rules.mask, active, Modifier.weight(1f)) {
+            Tile(R.string.mask, maskName(rules.maskMode), rules.mask, active, Modifier.weight(1f)) {
                 change(rules.copy(mask = it))
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Tile(R.string.still, R.string.still_on, rules.still, active, Modifier.weight(1f)) {
+            Tile(R.string.still, stillName(rules.stillMode), rules.still, active, Modifier.weight(1f)) {
                 change(rules.copy(still = it))
             }
-            Tile(R.string.full, R.string.full_on, rules.pauseFullScreen, active, Modifier.weight(1f), R.string.full_off) {
+            Tile(R.string.full, stringResource(R.string.full_on), rules.pauseFullScreen, active, Modifier.weight(1f), R.string.full_off) {
                 change(rules.copy(pauseFullScreen = it))
             }
         }
+        LineButton(stringResource(R.string.more_settings), onSettings)
         LightCard()
     }
 }
@@ -124,7 +125,7 @@ fun levelName(level: Level) = stringResource(
 @Composable
 private fun Tile(
     title: Int,
-    onText: Int,
+    onText: String,
     on: Boolean,
     active: Boolean,
     modifier: Modifier,
@@ -135,7 +136,7 @@ private fun Tile(
         Body(stringResource(title), Modifier.weight(1f))
         Box(Modifier.size(9.dp).background(if (on && active) Sun else GlassLine, CircleShape))
     }
-    Title(stringResource(if (on) onText else offText))
+    Title(if (on) onText else stringResource(offText))
 }
 
 @Composable

@@ -23,8 +23,8 @@ android {
         targetSdk = 36
         // ci also builds an old version, to try the update on it
         val old = providers.gradleProperty("asOld").isPresent
-        versionCode = if (old) 1 else 11
-        versionName = if (old) "0.9" else "1.0.1"
+        versionCode = if (old) 1 else 12
+        versionName = if (old) "0.9" else "1.1.0"
     }
 
     signingConfigs {

@@ -11,6 +11,7 @@ class StillTracker(val width: Int, val height: Int) {
     // how often a good part of the screen changed, by a scroll or by a video
     private var changes = 0
     private var empty = true
+    private val movedNow = BooleanArray(width * height)
 
     fun reset() {
         empty = true
@@ -20,10 +21,10 @@ class StillTracker(val width: Int, val height: Int) {
     // are ours then, not the app's
     fun add(luma: FloatArray, now: Long, settle: Boolean = false) {
         val allowed = if (settle) SETTLE else SAME
-        fun moved(i: Int) = empty || abs(luma[i] - seen[i]) > allowed
-        if (luma.indices.count { moved(it) } > luma.size * MANY) changes++
+        for (i in luma.indices) movedNow[i] = empty || abs(luma[i] - seen[i]) > allowed
+        if (movedNow.count { it } > luma.size * MANY) changes++
         for (i in luma.indices) {
-            if (moved(i)) {
+            if (movedNow[i]) {
                 since[i] = now
                 seen[i] = luma[i]
                 changesThen[i] = changes
@@ -34,25 +35,41 @@ class StillTracker(val width: Int, val height: Int) {
         empty = false
     }
 
+    private inline fun cells(cols: Int, rows: Int, value: (Int) -> Float): FloatArray {
+        val sum = FloatArray(cols * rows)
+        val all = IntArray(cols * rows)
+        for (y in 0 until height) {
+            val row = y * rows / height * cols
+            for (x in 0 until width) {
+                val cell = row + x * cols / width
+                all[cell]++
+                sum[cell] += value(y * width + x)
+            }
+        }
+        return FloatArray(cols * rows) { if (all[it] == 0) 0f else sum[it] / all[it] }
+    }
+
+    // how much of each cell changed in the last picture
+    fun movedCells(cols: Int, rows: Int) = cells(cols, rows) { if (movedNow[it]) 1f else 0f }
+
+    // how bright the bright points of each cell are, from 0 at the limit to 1 for white
+    fun glow(cols: Int, rows: Int): FloatArray {
+        val share = cells(cols, rows) { if (seen[it] >= BRIGHT) 1f else 0f }
+        val light = cells(cols, rows) { if (seen[it] >= BRIGHT) (seen[it] - BRIGHT) / (255f - BRIGHT) else 0f }
+        return FloatArray(share.size) { if (share[it] == 0f) 0f else (light[it] / share[it]).coerceIn(0f, 1f) }
+    }
+
     // how much of each cell is still, from 0 to 1. with outlived, only what stayed while the
     // rest of the screen changed that many times
     fun stillCells(
         cols: Int, rows: Int, now: Long, after: Long, outlived: Int = 0, onlyBright: Boolean = true,
     ): FloatArray {
-        val still = IntArray(cols * rows)
-        val all = IntArray(cols * rows)
         if (empty) return FloatArray(cols * rows)
-        for (y in 0 until height) {
-            val row = y * rows / height * cols
-            for (x in 0 until width) {
-                val cell = row + x * cols / width
-                val i = y * width + x
-                all[cell]++
-                if (onlyBright && seen[i] < BRIGHT) continue
-                if (now - since[i] >= after && changes - changesThen[i] >= outlived) still[cell]++
-            }
+        return cells(cols, rows) { i ->
+            val counts = (!onlyBright || seen[i] >= BRIGHT) && now - since[i] >= after &&
+                changes - changesThen[i] >= outlived
+            if (counts) 1f else 0f
         }
-        return FloatArray(cols * rows) { if (all[it] == 0) 0f else still[it].toFloat() / all[it] }
     }
 
     private companion object {
@@ -64,13 +81,19 @@ class StillTracker(val width: Int, val height: Int) {
 }
 
 private const val SOME = 0.05f
-const val PAGE_DIM = 0.7f
+private const val PAGE_DIM = 0.7f
+
+class Pick(val dims: FloatArray, val pageRests: Boolean)
 
 // chooses what to dim, from 0 to 1. dimming every still cell looks patchy, because the white
 // between moving words is still too. so it goes by things people see as one: an icon, a bar, a page.
 // bright and steady are what outlived the changes, steady counts dark points too.
-// page is everything still, or null while somebody is using the app
-fun pickStill(bright: FloatArray, steady: FloatArray, page: FloatArray?, cols: Int, rows: Int): FloatArray {
+// page is everything still, or null while somebody is using the app. white things get darker
+// than grey ones, glow says how bright they are
+fun pickStill(
+    bright: FloatArray, steady: FloatArray, page: FloatArray?, cols: Int, rows: Int,
+    glow: FloatArray = FloatArray(bright.size) { 1f },
+): Pick {
     val out = FloatArray(bright.size)
     fun row(cells: FloatArray, y: Int) = cells.copyOfRange(y * cols, (y + 1) * cols)
 
@@ -81,7 +104,10 @@ fun pickStill(bright: FloatArray, steady: FloatArray, page: FloatArray?, cols: I
         for (group in groups(candidate, cols, rows)) {
             val w = group.maxOf { it % cols } - group.minOf { it % cols } + 1
             val h = group.maxOf { it / cols } - group.minOf { it / cols } + 1
-            if (w <= 4 && h <= 4) group.forEach { out[it] = 1f }
+            if (w <= 4 && h <= 4) {
+                val dim = dimFor(group.map { glow[it] }.average())
+                group.forEach { out[it] = dim }
+            }
         }
     }
 
@@ -91,37 +117,20 @@ fun pickStill(bright: FloatArray, steady: FloatArray, page: FloatArray?, cols: I
     for (y in 0 until rows) {
         if ((y in edge until rows - edge) || row(steady, y).average() < 0.97) continue
         val whole = row(bright, y).average() >= 0.3
-        for (i in y * cols until (y + 1) * cols) if (whole || bright[i] >= SOME) out[i] = 1f
+        val dim = dimFor((y * cols until (y + 1) * cols).filter { bright[it] >= SOME }.map { glow[it] }.average())
+        for (i in y * cols until (y + 1) * cols) if (whole || bright[i] >= SOME) out[i] = dim
     }
 
+    var pageRests = false
     if (page != null) {
         // nobody scrolls, so a still page can rest as a whole. small dark gaps belong to it
         val rests = BooleanArray(rows) { y -> row(page, y).count { it >= SOME } >= cols * 0.6f }
         rests.indices.filter { rests[it] }.zipWithNext()
             .forEach { (a, b) -> if (b - a <= 3) for (y in a..b) rests[y] = true }
         for (y in 0 until rows) if (rests[y]) out.fill(PAGE_DIM, y * cols, (y + 1) * cols)
+        pageRests = rests.any { it }
     }
-    return out
+    return Pick(out, pageRests)
 }
 
-// cells that touch each other
-private fun groups(cells: BooleanArray, cols: Int, rows: Int): List<List<Int>> {
-    val left = cells.copyOf()
-    return cells.indices.mapNotNull { start ->
-        if (!left[start]) return@mapNotNull null
-        val group = mutableListOf(start)
-        left[start] = false
-        var next = 0
-        while (next < group.size) {
-            val x = group[next] % cols
-            val y = group[next] / cols
-            next++
-            for ((nx, ny) in listOf(x - 1 to y, x + 1 to y, x to y - 1, x to y + 1)) {
-                if (nx !in 0 until cols || ny !in 0 until rows || !left[ny * cols + nx]) continue
-                left[ny * cols + nx] = false
-                group += ny * cols + nx
-            }
-        }
-        group
-    }
-}
+fun dimFor(glow: Double) = if (glow.isNaN()) 0f else (0.55 + 0.45 * glow).toFloat()

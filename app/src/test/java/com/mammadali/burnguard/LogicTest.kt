@@ -9,11 +9,90 @@ import org.junit.Test
 class LogicTest {
     @Test
     fun `rules survive saving`() {
-        val rules = Rules(Level.Strong, bars = true, mask = false, still = true, pauseFullScreen = false)
+        val zones = listOf(Zone(0.1f, 0.2f, 0.5f, 0.35f), Zone(0f, 0f, 1f, 0.25f, wide = true))
+        val rules = Rules(
+            Level.Strong, bars = true, mask = false, still = true, pauseFullScreen = false,
+            maskMode = MaskMode.Area, maskZones = zones, stillMode = StillMode.Both, stillZones = zones.take(1),
+            stillWait = 30, stillDim = 0.4f, restPages = false,
+        )
         assertEquals(rules, Rules.decode(rules.encode()))
+        assertEquals(Rules(), Rules.decode(Rules().encode()))
         assertNull(Rules.decode("Strong,true"))
+        assertNull(Rules.decode("2|Strong|true"))
         assertNull(Rules.decode("Huge,true,true,true,true"))
         assertNull(Rules.decode(null))
+    }
+
+    @Test
+    fun `rules from version 1_0 still work`() {
+        assertEquals(Rules(Level.Strong, mask = false), Rules.decode("Strong,true,false,true,true"))
+    }
+
+    @Test
+    fun `zones cover their cells and only in their direction`() {
+        val map = coverOf(listOf(Zone(0f, 0f, 0.5f, 0.25f)), 4, 4, wide = false)
+        assertEquals(listOf(0, 1), map.cells.dimmed())
+        assertEquals(0.5f, coverOf(listOf(Zone(0f, 0f, 0.125f, 0.25f)), 4, 4, wide = false).cells[0], 0.001f)
+        assertTrue(coverOf(listOf(Zone(0f, 0f, 0.5f, 0.25f)), 4, 4, wide = true).isEmpty)
+        assertNull(Zone.decode("0.5,0,0.2,1,0"))
+        assertNull(Zone.decode("0,0,2,1,0"))
+    }
+
+    @Test
+    fun `the smart mask leaves a video alone`() {
+        // a video on rows 2 to 6 with a quiet corner, one scroll of everything below
+        val motion = Motion()
+        fun video(i: Int) = i / 10 in 2..6 && !(i % 10 < 2 && i / 10 == 2)
+        motion.add(FloatArray(200) { 1f })
+        assertFalse(motion.ready)
+        motion.add(FloatArray(200) { if (video(it)) 0.8f else 0f })
+        motion.add(FloatArray(200) { if (video(it)) 0.8f else 0f })
+        assertTrue(motion.ready)
+        val map = maskAround(motion.moving(), 10, 20)
+        for (i in 0 until 200) assertEquals("cell $i", if (i / 10 in 1..7) 0f else 1f, map.cells[i], 0f)
+    }
+
+    @Test
+    fun `the smart mask covers a still page and ignores small things`() {
+        val motion = Motion()
+        repeat(3) { motion.add(FloatArray(200) { i -> if (i == 55 || i == 56) 1f else 0f }) }
+        assertTrue(maskAround(motion.moving(), 10, 20).cells.all { it == 1f })
+    }
+
+    @Test
+    fun `one scroll is not motion`() {
+        val motion = Motion()
+        repeat(2) { motion.add(FloatArray(200)) }
+        motion.add(FloatArray(200) { 1f })
+        assertTrue(motion.moving().none { it })
+    }
+
+    @Test
+    fun `known places are learned and forgotten`() {
+        val known = Known()
+        known.learn(setOf(3, 4))
+        assertTrue(known.cells.isEmpty())
+        known.learn(setOf(3))
+        assertEquals(setOf(3), Known.decode(known.encode()).cells)
+        repeat(2) { known.learn(emptySet()) }
+        assertTrue(Known.decode(known.encode()).cells.isEmpty())
+    }
+
+    @Test
+    fun `white things get darker than grey ones`() {
+        fun icon(luma: Float): Float {
+            val tracker = StillTracker(72, 160)
+            for (n in 0 until 15) tracker.add(
+                FloatArray(72 * 160) { if (it % 72 in 60..63 && it / 72 in 80..83) luma else if (n % 2 == 0) 20f else 110f },
+                n * 10_000L,
+            )
+            val bright = tracker.stillCells(18, 40, 140_000, 120_000, 3)
+            val steady = tracker.stillCells(18, 40, 140_000, 120_000, 3, onlyBright = false)
+            // the cell is full of icon, so let it count as an icon
+            return pickStill(bright, FloatArray(steady.size) { steady[it] * 0.7f }, null, 18, 40, tracker.glow(18, 40)).dims.max()
+        }
+        assertEquals(1f, icon(255f), 0.01f)
+        assertTrue(icon(160f) in 0.55f..0.7f)
     }
 
     @Test
@@ -56,7 +135,7 @@ class LogicTest {
         val bright = tracker.stillCells(cols, rows, now, 120_000, 3)
         val steady = tracker.stillCells(cols, rows, now, 120_000, 3, onlyBright = false)
         val page = if (touched) null else tracker.stillCells(cols, rows, now, 120_000)
-        return pickStill(bright, steady, page, cols, rows).dimmed()
+        return pickStill(bright, steady, page, cols, rows).dims.dimmed()
     }
 
     // like a settings page: words on white that move with every scroll
@@ -120,13 +199,13 @@ class LogicTest {
     fun `a page nobody touches rests evenly`() {
         // a dark picture on rows 4 and 5 still belongs to the page
         val page = FloatArray(200) { if (it / 10 in 4..5) 0f else 1f }
-        assertTrue(pickStill(FloatArray(200), FloatArray(200), page, 10, 20).all { it == PAGE_DIM })
+        assertTrue(pickStill(FloatArray(200), FloatArray(200), page, 10, 20).let { it.pageRests && it.dims.distinct().size == 1 })
     }
 
     @Test
     fun `a video above a still page stays bright`() {
         val page = FloatArray(200) { if (it / 10 < 7) 0f else 1f }
-        assertEquals((70 until 200).toList(), pickStill(FloatArray(200), FloatArray(200), page, 10, 20).dimmed())
+        assertEquals((70 until 200).toList(), pickStill(FloatArray(200), FloatArray(200), page, 10, 20).dims.dimmed())
     }
 
     @Test
@@ -160,9 +239,9 @@ class LogicTest {
     @Test
     fun `saved light adds up`() {
         val screen = Area(0, 0, 100, 200)
-        assertEquals(0f, savedShare(screen, emptyList(), 0f, Mask.None, null), 0.001f)
-        assertEquals(0.25f, savedShare(screen, emptyList(), 0f, Mask.Strong, null), 0.001f)
-        val bar = savedShare(screen, listOf(Area(0, 0, 100, 10)), 0.5f, Mask.None, null)
+        assertEquals(0f, savedShare(screen, emptyList(), 0f, 0f, null), 0.001f)
+        assertEquals(0.25f, savedShare(screen, emptyList(), 0f, 0.25f, null), 0.001f)
+        val bar = savedShare(screen, listOf(Area(0, 0, 100, 10)), 0.5f, 0f, null)
         assertTrue(bar in 0.03f..0.05f)
     }
 

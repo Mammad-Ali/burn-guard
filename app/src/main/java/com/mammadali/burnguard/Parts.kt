@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -100,6 +101,28 @@ fun SwitchCard(title: String, body: String, on: Boolean, onChange: (Boolean) -> 
             GuardSwitch(on, onChange)
         }
     }
+
+// a switch with more settings under it when it is on
+@Composable
+fun SettingsCard(
+    title: String, body: String, on: Boolean, onChange: (Boolean) -> Unit, content: @Composable ColumnScope.() -> Unit,
+) = GlassCard(Modifier.fillMaxWidth()) {
+    Row(Modifier.clickable { onChange(!on) }, verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 12.dp), Arrangement.spacedBy(2.dp)) {
+            Title(title)
+            Body(body)
+        }
+        GuardSwitch(on, onChange)
+    }
+    if (on) {
+        Spacer(Modifier.height(2.dp))
+        content()
+    }
+}
+
+@Composable
+fun Words(text: String, color: Color) =
+    Text(text, fontSize = 14.sp, maxLines = 1, fontWeight = FontWeight.SemiBold, color = color)
 
 // a white pill that slides under the chosen word
 @Composable

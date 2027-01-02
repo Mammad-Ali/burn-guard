@@ -60,8 +60,25 @@ class Prefs(context: Context) {
         get() = store.getString("summary_day", null)
         set(value) = store.edit { putString("summary_day", value) }
 
-    // how long something bright has to stay before it is dimmed
-    val stillAfter get() = store.getLong("still_after", 120_000)
+    var wallpaper: Wallpaper
+        get() = Wallpaper.entries.find { it.name == store.getString("wallpaper", null) } ?: Wallpaper.Stars
+        set(value) = store.edit { putString("wallpaper", value.name) }
+
+    var saver: Saver
+        get() = Saver.entries.find { it.name == store.getString("saver", null) } ?: Saver.Wander
+        set(value) = store.edit { putString("saver", value.name) }
+
+    var always: Always
+        get() = Always.entries.find { it.name == store.getString("always", null) } ?: Always.Thin
+        set(value) = store.edit { putString("always", value.name) }
+
+    var alwaysOn: Boolean
+        get() = store.getBoolean("always_on", false)
+        set(value) = store.edit { putBoolean("always_on", value) }
+
+    var alwaysWhen: AlwaysWhen
+        get() = AlwaysWhen.entries.find { it.name == store.getString("always_when", null) } ?: AlwaysWhen.TenMinutes
+        set(value) = store.edit { putString("always_when", value.name) }
 
     // android keeps only a weak reference, so the caller has to hold the listener
     fun listen(listener: SharedPreferences.OnSharedPreferenceChangeListener) =

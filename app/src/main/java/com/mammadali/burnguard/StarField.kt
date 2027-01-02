@@ -3,10 +3,10 @@ package com.mammadali.burnguard
 import kotlin.random.Random
 
 // stars that come slowly closer. used by the app, the wallpaper and the night clock
-class StarField(count: Int) {
+class StarField(count: Int, seed: Int = 7) {
     private class Star(val x: Float, val y: Float, val z: Float, val size: Float, val glow: Float)
 
-    private val stars = Random(7).let { random ->
+    private val stars = Random(seed).let { random ->
         List(count) {
             Star(
                 random.nextFloat() * 2 - 1, random.nextFloat() * 2 - 1, random.nextFloat(),

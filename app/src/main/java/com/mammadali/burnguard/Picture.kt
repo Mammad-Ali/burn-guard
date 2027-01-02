@@ -27,10 +27,12 @@ fun readPicture(shot: ScreenshotResult): Picture? {
 }
 
 // takes our own covers out of the picture again
-fun Picture.without(mask: Mask, still: DimMap?): FloatArray {
-    val open = 1f - mask.share
+// where says how strong the mask is in each place, null is everywhere
+fun Picture.without(mask: Mask, where: DimMap?, still: DimMap?): FloatArray {
     return FloatArray(luma.size) { i ->
-        val dim = still?.at((i % width + 0.5f) / width, (i / width + 0.5f) / height) ?: 0f
-        luma[i] / (open * (1f - dim))
+        val x = (i % width + 0.5f) / width
+        val y = (i / width + 0.5f) / height
+        val open = 1f - mask.share * (where?.at(x, y) ?: 1f)
+        luma[i] / (open * (1f - (still?.at(x, y) ?: 0f)))
     }
 }

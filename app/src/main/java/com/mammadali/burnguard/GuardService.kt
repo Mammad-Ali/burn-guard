@@ -47,7 +47,10 @@ class GuardService : AccessibilityService() {
         }
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == Intent.ACTION_SCREEN_ON) wake() else sleep()
+            if (intent.action == Intent.ACTION_SCREEN_ON) wake() else {
+                sleep()
+                alwaysOnDisplay()
+            }
         }
     }
 
@@ -66,15 +69,17 @@ class GuardService : AccessibilityService() {
     private var savedAt = 0L
     private var checking = false
 
-    private var tracker: StillTracker? = null
+    private lateinit var watcher: Watcher
+    private lateinit var editor: ZoneEditor
     private var still = DimMap(1, 1)
-    private var lookForStill = false
+    private var where: DimMap? = null
+    private var needsLooks = false
+    private var overStill = false
     private var looking = false
     private var lookedAt = 0L
     private var touchedAt = 0L
-    private var pageRests = false
     private var coversChanged = false
-    private var drawn: Triple<Mask, Int, DimMap>? = null
+    private var drawn: List<Any?>? = null
 
     override fun onServiceConnected() {
         wm = getSystemService(WindowManager::class.java)
@@ -83,6 +88,8 @@ class GuardService : AccessibilityService() {
         statusStrip = Strip(this, wm, "status strip")
         navStrip = Strip(this, wm, "nav strip")
         veil = Veil(this, wm)
+        watcher = Watcher(Places(this))
+        editor = ZoneEditor(this, wm)
         prefs.listen(prefsListener)
         ContextCompat.registerReceiver(
             this, screenReceiver,
@@ -91,6 +98,8 @@ class GuardService : AccessibilityService() {
         )
         GuardState.running = true
         GuardState.refresh = { refresh() }
+        GuardState.chooseZones = ::chooseZones
+        GuardState.screenOff = { performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) }
         GuardWidget.draw(this)
         if (getSystemService(PowerManager::class.java).isInteractive) wake()
     }
@@ -105,7 +114,10 @@ class GuardService : AccessibilityService() {
             veil.hide()
             worker.shutdown()
             GuardState.running = false
+            editor.close()
             GuardState.refresh = null
+            GuardState.chooseZones = null
+            GuardState.screenOff = null
             GuardState.covered = Bars()
             GuardWidget.draw(this)
         }
@@ -132,7 +144,7 @@ class GuardService : AccessibilityService() {
                 if (pressed.isSystem() && pressed.area() == GuardState.covered.nav) wakeNav()
             }
             // what was still has probably moved, look again soon
-            AccessibilityEvent.TYPE_VIEW_SCROLLED -> if (!still.isEmpty) lookSoon()
+            AccessibilityEvent.TYPE_VIEW_SCROLLED -> if (!watcher.still.isEmpty) lookIn(250)
             else -> refresh()
         }
     }
@@ -152,8 +164,9 @@ class GuardService : AccessibilityService() {
         count()
         saveStats()
         awake = false
+        needsLooks = false
         handler.removeCallbacksAndMessages(null)
-        forgetStill()
+        forget()
     }
 
     private fun onTick() {
@@ -161,14 +174,13 @@ class GuardService : AccessibilityService() {
         val now = SystemClock.elapsedRealtime()
         if (now - savedAt >= SAVE_MS) saveStats()
         // an empty layer still costs battery
-        if (mask == Mask.None && still.isEmpty && veil.settled) veil.hide()
+        if (nothingToShow() && !veil.moving) veil.hide()
         // the pattern moves once a minute
         val newStep = (now / 60_000 % 1000).toInt()
         if (newStep != step) {
             step = newStep
             refresh()
         }
-        if (lookForStill && now - lookedAt >= prefs.stillAfter / 6) look()
     }
 
     private fun wakeNav() {
@@ -186,9 +198,12 @@ class GuardService : AccessibilityService() {
         val current = currentApp()
         val newScreen = wm.maximumWindowMetrics.bounds.toArea()
         if (current != app || newScreen != screen) {
+            forget()
             app = current
             screen = newScreen
-            forgetStill()
+            // give the new page a moment to settle
+            handler.removeCallbacks(lookLater)
+            handler.postDelayed(lookLater, 1500)
         }
 
         rules = prefs.rulesFor(app)
@@ -205,17 +220,50 @@ class GuardService : AccessibilityService() {
         GuardState.covered = Bars(status, nav, bars.shadeOpen)
 
         mask = if (overApp && rules.mask) rules.level.mask else Mask.None
-        lookForStill = overApp && rules.still && !bars.shadeOpen
-        if (!lookForStill) forgetStill()
+        overStill = overApp && rules.still && !bars.shadeOpen
+        val smart = mask != Mask.None && rules.maskMode == MaskMode.Smart && !bars.shadeOpen
+        val looked = needsLooks
+        needsLooks = smart || (overStill && rules.stillMode != StillMode.Zones)
+        if (!needsLooks) forget() else if (!looked) lookIn(1500)
         showVeil()
     }
 
+    private val cell get() = minOf(screen.width, screen.height) / 18f
+    private val cols get() = (screen.width / cell).roundToInt()
+    private val rows get() = (screen.height / cell).roundToInt()
+    private val wide get() = screen.width > screen.height
+
+    private fun nothingToShow() = still.isEmpty && (mask == Mask.None || where?.isEmpty == true)
+
+    // puts together what was found and what was chosen
     private fun showVeil() {
-        val covers = Triple(mask, step, still)
+        if (screen.width == 0) return
+        val nothing = DimMap(cols, rows)
+        val found = watcher.still.takeIf { overStill && rules.stillMode != StillMode.Zones && it.cells.size == nothing.cells.size }
+        val chosen = if (overStill && rules.stillMode != StillMode.Auto) coverOf(rules.stillZones, cols, rows, wide) else nothing
+        val dims = (found ?: nothing).with(chosen).times(rules.dim)
+        val covered = listOfNotNull(GuardState.covered.status, GuardState.covered.nav)
+        for (i in dims.cells.indices) {
+            val x = (i % cols + 0.5f) * cell
+            val y = (i / cols + 0.5f) * cell
+            // the bars have a cover of their own
+            if (covered.any { x >= it.left && x < it.right && y >= it.top && y < it.bottom }) dims.cells[i] = 0f
+        }
+        if (!dims.same(still)) still = dims
+
+        val newWhere = when (rules.maskMode) {
+            MaskMode.Everywhere -> null
+            MaskMode.Area -> coverOf(rules.maskZones, cols, rows, wide)
+            MaskMode.Smart -> watcher.where.takeIf { it.cells.size == nothing.cells.size } ?: nothing
+        }
+        val old = where
+        if (newWhere == null || old == null || !newWhere.same(old)) where = newWhere
+
+        val covers = listOf(mask, step, where, still)
         if (covers != drawn) coversChanged = true
         drawn = covers
-        if (mask == Mask.None && still.isEmpty && veil.shown?.isEmpty != false) veil.hide()
-        else veil.show(screen, mask, step, still)
+        if (nothingToShow() && veil.still?.isEmpty != false) veil.hide()
+        else veil.show(screen, mask, step, where, still)
     }
 
     private fun edgeOf(nav: Area) = when {
@@ -253,48 +301,51 @@ class GuardService : AccessibilityService() {
         return name
     }
 
-    private fun forgetStill() {
-        tracker?.reset()
+    private fun forget() {
         handler.removeCallbacks(lookLater)
-        pageRests = false
-        if (still.isEmpty) return
-        still = DimMap(still.cols, still.rows)
-        showVeil()
+        watcher.forget()
     }
 
     // a page that rested as a whole gets bright again at once
     private fun touched() {
         touchedAt = SystemClock.elapsedRealtime()
-        if (!pageRests) return
-        pageRests = false
+        if (!watcher.pageRests) return
         count()
-        still = DimMap(still.cols, still.rows)
+        watcher.wakePage()
         showVeil()
     }
 
-    private fun lookSoon() {
-        val wait = maxOf(250L, lookedAt + 1000 - SystemClock.elapsedRealtime())
+    private fun lookIn(ms: Long) {
+        val wait = maxOf(ms, lookedAt + 1000 - SystemClock.elapsedRealtime())
         handler.removeCallbacks(lookLater)
         handler.postDelayed(lookLater, wait)
     }
 
     private fun look() {
-        if (!awake || !lookForStill || looking) return
-        if (!veil.settled) return lookSoon()
+        if (!awake || !needsLooks || looking) return
         looking = true
         lookedAt = SystemClock.elapsedRealtime()
+        lookIn(watcher.pause(rules))
         val lookedApp = app
         val lookedMask = mask
-        val lookedStill = veil.shown
+        val lookedWhere = if (where == null) null else veil.where ?: DimMap(1, 1)
+        val lookedStill = veil.still
+        val fading = veil.moving
         takeScreenshot(Display.DEFAULT_DISPLAY, worker, object : TakeScreenshotCallback {
             override fun onSuccess(screenshot: ScreenshotResult) {
                 val picture = readPicture(screenshot)
-                val luma = picture?.without(lookedMask, lookedStill)
+                val luma = picture?.without(lookedMask, lookedWhere, lookedStill)
                 handler.post {
                     looking = false
-                    if (picture != null && luma != null && lookForStill && app == lookedApp) {
-                        update(picture.width, picture.height, luma)
-                    }
+                    val name = app
+                    if (picture == null || luma == null || !needsLooks || name == null || name != lookedApp) return@post
+                    watcher.see(
+                        picture.width, picture.height, luma, SystemClock.elapsedRealtime(),
+                        settle = coversChanged || fading, name, rules, cols, rows, touchedAt,
+                    )
+                    coversChanged = false
+                    count()
+                    showVeil()
                 }
             }
 
@@ -305,39 +356,38 @@ class GuardService : AccessibilityService() {
         })
     }
 
-    private fun update(width: Int, height: Int, luma: FloatArray) {
-        val now = SystemClock.elapsedRealtime()
-        val points = tracker?.takeIf { it.width == width && it.height == height }
-            ?: StillTracker(width, height).also { tracker = it }
-        points.add(luma, now, settle = coversChanged)
-        coversChanged = false
-
-        val cell = minOf(screen.width, screen.height) / 18f
-        val cols = (screen.width / cell).roundToInt()
-        val rows = (screen.height / cell).roundToInt()
-        val after = prefs.stillAfter
-        val bright = points.stillCells(cols, rows, now, after, outlived = 3)
-        val steady = points.stillCells(cols, rows, now, after, outlived = 3, onlyBright = false)
-        val page = if (now - touchedAt >= after) points.stillCells(cols, rows, now, after) else null
-        val picked = pickStill(bright, steady, page, cols, rows)
-        pageRests = picked.any { it == PAGE_DIM }
-        val dims = FloatArray(picked.size) { i ->
-            val x = (i % cols + 0.5f) * cell
-            val y = (i / cols + 0.5f) * cell
-            if (underBar(x, y)) 0f else picked[i] * rules.level.still
+    private fun chooseZones(kind: ZoneKind, id: String) {
+        val start = if (id.isEmpty()) null else packageManager.getLaunchIntentForPackage(id)
+        if (start == null) performGlobalAction(GLOBAL_ACTION_HOME)
+        else startActivity(start.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val old = if (id.isEmpty()) prefs.others else prefs.rulesFor(id)
+        editor.open(kind, if (kind == ZoneKind.Mask) old.maskZones else old.stillZones) { zones ->
+            val new = when (kind) {
+                ZoneKind.Mask -> old.copy(mask = true, maskMode = MaskMode.Area, maskZones = zones)
+                ZoneKind.Still -> old.copy(
+                    still = true, stillZones = zones,
+                    stillMode = if (old.stillMode == StillMode.Auto) StillMode.Both else old.stillMode,
+                )
+            }
+            if (id.isEmpty()) prefs.others = new else prefs.setRules(id, new)
+            GuardState.rulesVersion++
         }
-        val map = DimMap(cols, rows, dims)
-        if (map.same(still)) return
-        count()
-        still = map
-        showVeil()
     }
 
-    private fun underBar(x: Float, y: Float): Boolean {
-        val covered = GuardState.covered
-        return listOfNotNull(covered.status, covered.nav).any {
-            x >= it.left && x < it.right && y >= it.top && y < it.bottom
+    private fun alwaysOnDisplay() {
+        // the power button was pressed on the always-on screen, so it should stay dark
+        val justEnded = SystemClock.elapsedRealtime() - GuardState.alwaysEndedAt < 3000
+        if (GuardState.alwaysShowing || justEnded) {
+            GuardState.closeAlways?.invoke()
+            return
         }
+        if (!prefs.alwaysOn || !mayStartAlways(this, prefs.alwaysWhen)) return
+        handler.postDelayed({
+            startActivity(
+                Intent(this, AlwaysActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS),
+            )
+        }, 400)
     }
 
     // adds the time since the last call to the app that was on screen
@@ -347,9 +397,10 @@ class GuardService : AccessibilityService() {
         val seconds = (now - countedAt) / 1000f
         countedAt = now
         val name = app ?: return
-        if (GuardState.covered.shadeOpen || screen.width == 0) return
+        if (GuardState.covered.shadeOpen || GuardState.testing || screen.width == 0) return
         val covered = listOfNotNull(GuardState.covered.status, GuardState.covered.nav)
-        stats.add(name, seconds, savedShare(screen, covered, barDim, mask, still))
+        val maskShare = mask.share * (where?.cells?.average()?.toFloat() ?: 1f)
+        stats.add(name, seconds, savedShare(screen, covered, barDim, maskShare, still))
     }
 
     private fun saveStats() {

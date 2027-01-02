@@ -29,7 +29,7 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
-      - run: ./gradlew testDebugUnitTest --stacktrace
+      - run: ./gradlew :app:testDebugUnitTest --stacktrace
 
   apk:
     runs-on: ubuntu-latest
@@ -54,8 +54,13 @@ jobs:
             echo "keyAlias=burnguard"
             echo "keyPassword=$KEYSTORE_PASSWORD"
           } > key.properties
-      - run: ./gradlew assembleRelease --stacktrace
+      - run: ./gradlew :app:assembleRelease --stacktrace
       - run: cp app/build/outputs/apk/release/app-release.apk BurnGuard.apk
+      - run: ./gradlew :stage:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage
+          path: tool/stage/build/outputs/apk/debug/stage-debug.apk
       - name: Check the signature
         run: |
           SIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
@@ -74,7 +79,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [bars, layouts, test, apps, still, guide, more, extras]
+        part: [bars, layouts, test, apps, still, guide, more, extras, mask, icons, settings, savers, always]
     env:
       ANDROID_AVD_HOME: ${{ github.workspace }}/avd
     steps:
@@ -82,6 +87,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: burn-guard-apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: stage
       - name: Allow KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
@@ -129,7 +137,7 @@ jobs:
             echo "keyAlias=burnguard"
             echo "keyPassword=$KEYSTORE_PASSWORD"
           } > key.properties
-      - run: ./gradlew assembleRelease -PasOld --stacktrace
+      - run: ./gradlew :app:assembleRelease -PasOld --stacktrace
       - run: cp app/build/outputs/apk/release/app-release.apk BurnGuard.apk
       - name: Allow KVM
         run: |

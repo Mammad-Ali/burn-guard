@@ -70,15 +70,13 @@ private fun loadApps(context: Context): List<App> {
 
 // "" is the page for all other apps, null is the list
 @Composable
-fun AppsTab(prefs: Prefs, bottomSpace: Dp) {
+fun AppsTab(prefs: Prefs, bottomSpace: Dp, id: String?, onOpen: (String?) -> Unit) {
     val context = LocalContext.current
     val apps by produceState<List<App>?>(null) { value = withContext(Dispatchers.IO) { loadApps(context) } }
-    var open by rememberSaveable { mutableStateOf<String?>(null) }
-    val id = open
 
-    BackHandler(id != null) { open = null }
-    if (id == null) AppList(prefs, apps, bottomSpace) { open = it }
-    else AppPage(prefs, id, apps?.find { it.id == id }, bottomSpace) { open = null }
+    BackHandler(id != null) { onOpen(null) }
+    if (id == null) AppList(prefs, apps, bottomSpace, onOpen)
+    else AppPage(prefs, id, apps?.find { it.id == id }, bottomSpace) { onOpen(null) }
 }
 
 @Composable
@@ -162,8 +160,8 @@ private fun AppRow(icon: ImageBitmap?, name: String, saved: Int?, rules: Rules?,
 private fun AppPage(prefs: Prefs, id: String, app: App?, bottomSpace: Dp, onBack: () -> Unit) {
     val context = LocalContext.current
     val isOthers = id.isEmpty()
-    var own by remember { mutableStateOf(isOthers || id in prefs.custom) }
-    var rules by remember { mutableStateOf(if (isOthers) prefs.others else prefs.rulesFor(id)) }
+    var own by remember(GuardState.rulesVersion) { mutableStateOf(isOthers || id in prefs.custom) }
+    var rules by remember(GuardState.rulesVersion) { mutableStateOf(if (isOthers) prefs.others else prefs.rulesFor(id)) }
     val change = { new: Rules ->
         rules = new
         own = true
@@ -193,12 +191,8 @@ private fun AppPage(prefs: Prefs, id: String, app: App?, bottomSpace: Dp, onBack
             SwitchCard(stringResource(R.string.bars), stringResource(R.string.bars_body), rules.bars) {
                 change(rules.copy(bars = it))
             }
-            SwitchCard(stringResource(R.string.mask), stringResource(R.string.mask_body), rules.mask) {
-                change(rules.copy(mask = it))
-            }
-            SwitchCard(stringResource(R.string.still), stringResource(R.string.still_body), rules.still) {
-                change(rules.copy(still = it))
-            }
+            MaskCard(rules, change) { GuardState.chooseZones?.invoke(ZoneKind.Mask, id) }
+            StillCard(rules, change, isOthers) { GuardState.chooseZones?.invoke(ZoneKind.Still, id) }
             SwitchCard(stringResource(R.string.full_pause), stringResource(R.string.full_body), rules.pauseFullScreen) {
                 change(rules.copy(pauseFullScreen = it))
             }

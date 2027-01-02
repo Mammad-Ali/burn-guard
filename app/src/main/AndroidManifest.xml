@@ -90,5 +90,13 @@
         <activity
             android:name=".NightClockActivity"
             android:exported="false" />
+
+        <activity
+            android:name=".AlwaysActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:taskAffinity="" />
     </application>
 </manifest>

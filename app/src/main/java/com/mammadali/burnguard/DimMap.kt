@@ -24,6 +24,14 @@ class DimMap(val cols: Int, val rows: Int, val cells: FloatArray = FloatArray(co
     fun mix(to: DimMap, t: Float) =
         DimMap(cols, rows, FloatArray(cells.size) { cells[it] + (to.cells[it] - cells[it]) * t })
 
+    // the darker one of both
+    fun with(other: DimMap) = when {
+        other.isEmpty || other.cells.size != cells.size -> this
+        else -> DimMap(cols, rows, FloatArray(cells.size) { maxOf(cells[it], other.cells[it]) })
+    }
+
+    fun times(by: Float) = DimMap(cols, rows, FloatArray(cells.size) { cells[it] * by })
+
     fun same(other: DimMap) =
         cols == other.cols && rows == other.rows && cells.contentEquals(other.cells)
 }

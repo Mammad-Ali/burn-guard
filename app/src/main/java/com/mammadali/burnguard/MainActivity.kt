@@ -72,6 +72,8 @@ private fun Home() {
     val prefs = remember { Prefs(context) }
     var tab by rememberSaveable { mutableStateOf(Tab.Guard) }
     var guide by rememberSaveable { mutableStateOf(!prefs.seenGuide) }
+    // the app whose rules are open, "" is all other apps
+    var openApp by rememberSaveable { mutableStateOf<String?>(null) }
     UpdateCheck(prefs)
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -95,8 +97,11 @@ private fun Home() {
                 label = "tab",
             ) {
                 when (it) {
-                    Tab.Guard -> GuardTab(prefs, Modifier.padding(top = 12.dp, bottom = TABS_SPACE))
-                    Tab.Apps -> AppsTab(prefs, TABS_SPACE)
+                    Tab.Guard -> GuardTab(prefs, Modifier.padding(top = 12.dp, bottom = TABS_SPACE)) {
+                        openApp = ""
+                        tab = Tab.Apps
+                    }
+                    Tab.Apps -> AppsTab(prefs, TABS_SPACE, openApp) { id -> openApp = id }
                     Tab.Test -> TestTab(Modifier.padding(top = 12.dp, bottom = TABS_SPACE))
                     Tab.More -> MoreTab(prefs, TABS_SPACE) { guide = true }
                 }

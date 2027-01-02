@@ -20,4 +20,16 @@ object GuardState {
             refresh?.invoke()
         }
     var refresh: (() -> Unit)? = null
+
+    // goes up when areas were chosen, so the open page shows them
+    var rulesVersion by mutableIntStateOf(0)
+
+    // opens an app and lets the user choose areas on top of it. "" is every other app
+    var chooseZones: ((ZoneKind, String) -> Unit)? = null
+
+    // the always-on screen is in front, and how to turn the screen off from there
+    var alwaysShowing = false
+    var alwaysEndedAt = 0L
+    var closeAlways: (() -> Unit)? = null
+    var screenOff: (() -> Unit)? = null
 }

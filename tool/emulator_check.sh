@@ -1,6 +1,6 @@
 #!/bin/bash
 # boots an emulator, installs the apk and checks one part of the app
-# usage: emulator_check.sh bars|layouts|test|apps|still|guide|more|extras|update
+# usage: emulator_check.sh bars|layouts|test|apps|still|guide|more|extras|mask|icons|settings|savers|always|update
 set -u
 PART=$1
 ID=com.mammadali.burnguard
@@ -46,6 +46,8 @@ on locksettings set-disabled true
 on input keyevent 82
 navbar threebutton
 "$ADB" install -r BurnGuard.apk
+[ -f stage-debug.apk ] && "$ADB" install -r stage-debug.apk
+stage() { on am start -W -S -n com.mammadali.stage/.StageActivity --es show "$1" > /dev/null; }
 
 # android refuses the service for a few seconds after an install, so try again
 guard_on() {
@@ -169,8 +171,7 @@ apps)
     on cat /data/data/$ID/shared_prefs/guard.xml
     ;;
 still)
-    { echo '<string name="others">Strong,true,false,true,true</string>'
-      echo '<long name="still_after" value="12000" />'; } | settle
+    echo '<string name="others">2|Strong|true|false|true|true|Smart||Auto||12||true</string>' | settle
     on setprop log.tag.BurnGuard DEBUG
     shot 00-home; on dumpsys window | grep -iE 'statusBars.*frame=' | head -2
     guard_on
@@ -185,6 +186,76 @@ still)
     shot 06-in-use
     sleep 24; shot 07-dimmed-again
     "$ADB" logcat -d -s BurnGuard:D | tail -60 > shots/events.txt
+    ;;
+mask)
+    # nothing but the mask, so only its points are in the picture
+    echo '<string name="others">2|Strong|false|true|false|true|Smart||Auto||120||true</string>' | settle
+    guard_on
+    stage video; shot 01-start
+    sleep 16; shot 02-smart; sleep 11; shot 03-smart-later
+    stage shorts; sleep 17; shot 04-shorts
+    echo '<string name="others">2|Strong|false|true|false|true|Area|0.1,0.5,0.6,0.7,0;0.3,0.2,0.9,0.3,0|Auto||120||true</string>' | settle
+    guard_on
+    stage video; sleep 6; shot 05-areas
+    ;;
+icons)
+    echo '<string name="others">2|Strong|false|false|true|true|Smart||Auto||12||true</string>' | settle
+    guard_on
+    stage shorts; shot 01-start
+    sleep 40; shot 02-icons; sleep 7; shot 03-icons-later
+    # the next visits know the places already
+    for i in 1 2; do on input keyevent HOME; sleep 2; stage shorts; sleep 36; done
+    on input keyevent HOME; sleep 2
+    on cat /data/data/$ID/shared_prefs/places.xml | tr -d '\n' | cut -c1-400; echo
+    stage video; sleep 30; shot 04-page-under-video
+    echo '<string name="others">2|Light|false|false|true|true|Smart||Zones|0.2,0.45,0.8,0.65,0|120|0.6|true</string>' | settle
+    guard_on
+    stage video; sleep 6; shot 05-areas
+    ;;
+settings)
+    settle < /dev/null
+    guard_on
+    on am start -W -n $ID/.MainActivity; sleep 4
+    on input swipe 540 1800 540 300 400; sleep 2; shot 01-guard
+    tab 420; on input tap 540 620; sleep 2; shot 02-others
+    on input swipe 540 1700 540 700 500; sleep 2; shot 03-others-down
+    on input swipe 540 1700 540 700 500; sleep 2; shot 04-others-end
+    tab 910; shot 05-more
+    on input tap 540 465; sleep 4; shot 06-wallpapers
+    on input swipe 540 1700 540 500 500; sleep 3; shot 07-wallpapers-down
+    on input keyevent BACK; sleep 1.5; on input tap 540 706; sleep 4; shot 08-savers
+    on input swipe 540 1700 540 500 500; sleep 3; shot 09-savers-down
+    on input keyevent BACK; sleep 1.5; on input tap 540 947; sleep 4; shot 10-always
+    on input swipe 540 1700 540 500 500; sleep 3; shot 11-always-down
+    ;;
+savers)
+    for s in Wander Hands Digits Planets Dots; do
+        echo "<string name=\"saver\">$s</string>" | settle > /dev/null
+        on am start -W -n $ID/.NightClockActivity > /dev/null; sleep 3; shot "saver-$s"
+    done
+    for s in Thin Hands Tower Ring Moon; do
+        echo "<string name=\"always\">$s</string>" | settle > /dev/null
+        on am start -W -n $ID/.AlwaysActivity > /dev/null; sleep 2; shot "always-$s"
+    done
+    ;;
+always)
+    echo '<boolean name="always_on" value="true" /><string name="always_when">Always</string><string name="always">Ring</string>' | settle
+    guard_on
+    awake() { on dumpsys power | grep -m1 -oE 'mWakefulness=[A-Za-z]+'; }
+    top() { on dumpsys activity activities | grep -m1 topResumedActivity | grep -oE '[a-z.]+/[A-Za-z.]+'; }
+    on input keyevent HOME; sleep 2
+    on input keyevent SLEEP; sleep 5
+    echo "after sleep: $(awake) $(top)"; shot 01-always
+    [[ "$(top)" == *AlwaysActivity* ]] && echo "ok: the clock is on" || { echo "FAIL: no always-on clock"; failed=1; }
+    sleep 62; shot 02-next-minute
+    on input keyevent POWER; sleep 5
+    echo "after the power button: $(awake)"
+    [ "$(awake)" = mWakefulness=Asleep ] && echo "ok: stays dark" || { echo "FAIL: should be dark"; failed=1; }
+    on input keyevent POWER; sleep 2; echo "power again: $(awake) $(top)"; shot 03-awake
+    [[ "$(top)" == *AlwaysActivity* ]] && { echo "FAIL: clock in the way"; failed=1; }
+    sleep 3; on input keyevent SLEEP; sleep 5; echo "sleep again: $(awake) $(top)"
+    on "input tap 540 1200; input tap 540 1200"; sleep 2; echo "double tap: $(awake) $(top)"
+    [[ "$(top)" == *AlwaysActivity* ]] && { echo "FAIL: double tap does not open"; failed=1; }
     ;;
 update)
     settle < /dev/null
