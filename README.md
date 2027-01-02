@@ -6,6 +6,8 @@ Millions of Android phones have OLED screens, and the parts that never move, lik
 
 ![Burn Guard screens](docs/screens.png)
 
+![Wallpapers, clocks and areas](docs/new-in-1.1.png)
+
 ## What it does
 
 - **Bars**: a soft shadow over the status and navigation bars. It gets out of the way in full-screen video, when you pull down the notification shade and when you press a navigation button

@@ -296,14 +296,14 @@ update)
     # uiautomator needs a screen that stands still
     on settings put global animator_duration_scale 0
     on cmd appops set $ID REQUEST_INSTALL_PACKAGES allow
-    echo "before: $(version)"
+    before=$(version); echo "before: $before"
     on am start -W -n $ID/.MainActivity; sleep 8; shot 01-card
     tap_text Update; sleep 1; shot 02-loading
     sleep 8; shot 03-android-asks
     tap_text Update
-    for _ in $(seq 30); do [ "$(version)" != "versionName=0.9" ] && break; sleep 1; done
+    for _ in $(seq 30); do [ "$(version)" != "$before" ] && break; sleep 1; done
     echo "after: $(version)"
-    [ "$(version)" = "versionName=0.9" ] && { echo "FAIL: still the old version"; failed=1; }
+    [ "$(version)" = "$before" ] && { echo "FAIL: still the old version"; failed=1; } || echo "ok: updated"
     sleep 3; on am start -W -n $ID/.MainActivity; sleep 5; shot 04-after
     ;;
 guide)
